@@ -2584,7 +2584,7 @@ async function renderExpHome(app){
     ${ins.length?`<div class="card"><div class="cardHead"><h2>🔎 ملاحظات</h2></div>${insightsHtml(ins)}</div>`:''}
     ${dues.length?`<div class="card"><div class="cardHead"><h2>💵 غير المدفوع (ذمم)</h2></div>${dues.map(d=>`<div class="workerRow" style="padding:7px 2px;"><div class="workerInfo"><b>${esc(d.key==='-'?'بدون سائق':expDrvName(d.key))}</b><span class="muted">${d.count} مصروف</span></div><div style="display:flex;gap:8px;align-items:center;"><b>${drvMoney(d.total)}</b>${can('exp_pay')?`<button class="btn btn-primary btn-sm" style="width:auto;" onclick="expPayDriver('${d.key}')">تسديد</button>`:''}</div></div>`).join('')}</div>`:''}
     <div class="card" style="padding:10px 14px;margin-bottom:8px;"><div class="cardHead" style="margin:0;"><h2>🧾 آخر المصاريف — يوم بيوم</h2><button class="btn btn-outline btn-sm" style="width:auto;" onclick="location.hash='#/xlist'">الكل</button></div></div>
-    ${all.length ? expDayCards(all.filter(e=>[...new Set(all.map(x=>x.date))].slice(0,5).includes(e.date))) : '<div class="card"><p class="muted">لا توجد مصاريف بعد. اضغط ＋ لإضافة أول مصروف.</p></div>'}`;
+    ${all.length ? expRecentDays(all) : '<div class="card"><p class="muted">لا توجد مصاريف بعد. اضغط ＋ لإضافة أول مصروف.</p></div>'}`;
 }
 /* ---- قائمة المصاريف ---- */
 let EXP_L = {ym:null, driver:'', car:'', type:'', paid:'', q:''};
@@ -2592,6 +2592,7 @@ async function renderExpList(app){
   if(!need('exp_view')) return;
   if(!EXP_L.ym) EXP_L.ym = ymNow();
   const list = await expQuery(EXP_L.ym+'-01', monthEnd(EXP_L.ym));
+  window.__expAll = await expQueryAll();
   app.innerHTML = `
     <div class="card" style="padding:10px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><button class="btn btn-outline btn-sm" style="width:auto;" onclick="EXP_L.ym=ymAdd(EXP_L.ym,1);renderExpList(document.getElementById('app'))">‹ التالي</button><b>${esc(ymLbl(EXP_L.ym))}</b><button class="btn btn-outline btn-sm" style="width:auto;" onclick="EXP_L.ym=ymAdd(EXP_L.ym,-1);renderExpList(document.getElementById('app'))">السابق ›</button></div></div>
     <div class="card" style="padding:10px;">
@@ -2608,18 +2609,31 @@ function expDrawList(){
   const f = EXP_L, q = (f.q||'').trim();
   const list = (window.__expListData||[]).filter(e=>(!f.driver||e.driverId===f.driver) && (!f.car||e.carId===f.car) && (!f.type||e.typeId===f.type) && (f.paid===''||(f.paid==='1')===!!e.paid) && (!q || (e.note||'').indexOf(q)>=0));
   const unpaid = list.filter(e=>!e.paid);
+  const pays = f.paid==='0' ? [] : (window.__expAll||[]).filter(e=>e.paid && e.paidDate && e.paidDate.slice(0,7)===EXP_L.ym && (!f.driver||e.driverId===f.driver) && (!f.car||e.carId===f.car) && (!f.type||e.typeId===f.type) && (!q || (e.note||'').indexOf(q)>=0));
   body.innerHTML = `<div class="grid3" style="margin-bottom:10px;"><div class="statBox"><b>${list.length}</b><span>مصروف</span></div><div class="statBox"><b>${drvMoney(expSum(list))}</b><span>المجموع</span></div><div class="statBox"><b>${drvMoney(expSum(unpaid))}</b><span>غير مدفوع</span></div></div>
     ${can('exp_pay')&&unpaid.length?`<button class="btn btn-outline" style="margin-bottom:10px;" onclick="expPayList()">💵 اعتبار غير المدفوع (${unpaid.length}) مدفوعًا</button>`:''}
-    ${expDayCards(list)}`;
+    ${expDayCards(list, pays)}`;
 }
-function expDayCards(list){
-  if(!list.length) return '<div class="card"><p class="muted">لا توجد مصاريف مطابقة.</p></div>';
-  const m = {}; list.forEach(e=>{ (m[e.date] = m[e.date]||[]).push(e); });
-  return Object.keys(m).sort().reverse().map(d=>{
-    const L = m[d].sort((a,b)=>(a.t||0)-(b.t||0)), un = L.filter(e=>!e.paid);
+function expRecentDays(all){
+  const ds = [...new Set(all.map(e=>e.date).concat(all.filter(e=>e.paid && e.paidDate).map(e=>e.paidDate)))].sort().reverse().slice(0,5);
+  return expDayCards(all.filter(e=>ds.includes(e.date)), all.filter(e=>e.paid && ds.includes(e.paidDate)));
+}
+function expDayCards(list, pays){
+  pays = pays||[];
+  const m = {}, pm = {};
+  list.forEach(e=>{ (m[e.date] = m[e.date]||[]).push(e); });
+  pays.forEach(e=>{ if(e.paidDate) (pm[e.paidDate] = pm[e.paidDate]||[]).push(e); });
+  const dates = [...new Set(Object.keys(m).concat(Object.keys(pm)))].sort().reverse();
+  if(!dates.length) return '<div class="card"><p class="muted">لا توجد مصاريف مطابقة.</p></div>';
+  return dates.map(d=>{
+    const L = (m[d]||[]).sort((a,b)=>(a.t||0)-(b.t||0)), un = L.filter(e=>!e.paid), P = pm[d]||[];
+    const g = new Map(); P.forEach(e=>{ const k = e.driverId||'-', r = g.get(k)||{n:0,amt:0}; r.n++; r.amt += (+e.amount||0); g.set(k,r); });
     return `<div class="card" style="padding:10px;"><div class="cardHead"><h2>📅 ${esc(coDayLabel(d))}</h2></div>${L.map(expCardHtml).join('')}
-      <div class="workerRow" style="padding:8px 2px;border-top:2px solid var(--border);"><b>مجموع اليوم</b><b>${drvMoney(expSum(L))}</b></div>
-      ${un.length?`<div class="workerRow" style="padding:2px;"><span class="muted">غير مدفوع</span><b>${drvMoney(expSum(un))}</b></div>`:''}</div>`;
+      ${L.length?`<div class="workerRow" style="padding:8px 2px;border-top:2px solid var(--border);"><b>مصاريف اليوم</b><b>${drvMoney(expSum(L))}</b></div>`:''}
+      ${un.length?`<div class="workerRow" style="padding:2px;"><span class="muted">غير مدفوع</span><b>${drvMoney(expSum(un))}</b></div>`:''}
+      ${P.length?`<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--primary-light);"><b>💵 تسديد هذا اليوم</b> <span class="muted" style="font-size:12px;">(يُحسب في صرفيات الشركة)</span>
+        ${[...g.entries()].map(([k,r])=>`<div class="workerRow" style="padding:4px 0;"><span>${esc(k==='-'?'بدون سائق':expDrvName(k))} <span class="muted">(${r.n} مصروف)</span></span><b>${drvMoney(r.amt)}</b></div>`).join('')}
+        <div class="workerRow" style="padding:4px 0;border-top:1px solid var(--border);"><b>مجموع المسدَّد</b><b>${drvMoney(expSum(P))}</b></div></div>`:''}</div>`;
   }).join('');
 }
 function expPayList(){
