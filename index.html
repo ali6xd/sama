@@ -157,7 +157,7 @@
 
   textarea.pasteBox{min-height:150px;resize:vertical;font-size:14.5px;line-height:1.7;}
 
-  :root{--navLift:62px;}
+  :root{--navLift:0px;}
   nav.bottomNav{
     padding-bottom:var(--navLift);position:fixed;bottom:0;right:0;left:0;background:var(--surface);
     border-top:1px solid var(--border);display:flex;z-index:30;
@@ -322,11 +322,12 @@
     <p class="sub">تسجيل دخول المحاسب</p>
     <div class="field">
       <label>اسم المستخدم</label>
-      <input id="loginUser" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="اسم المستخدم" onkeydown="if(event.key==='Enter')document.getElementById('loginPass').focus()">
+      <input id="loginUser" name="user" type="text" inputmode="text" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="اسم المستخدم" onkeydown="if(event.key==='Enter')document.getElementById('loginPass').focus()">
     </div>
     <div class="field">
       <label>كلمة المرور</label>
-      <input id="loginPass" type="password" autocomplete="current-password" placeholder="كلمة المرور" onkeydown="if(event.key==='Enter')doLogin()">
+      <input id="loginPass" name="pass" type="password" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="كلمة المرور" onkeydown="if(event.key==='Enter')doLogin()">
+      <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;cursor:pointer;"><input type="checkbox" style="width:16px;height:16px;flex:none;" onchange="document.getElementById('loginPass').type=this.checked?'text':'password'"> إظهار كلمة المرور</label>
     </div>
     <button class="btn btn-primary" id="loginBtn" onclick="doLogin()">دخول</button>
     <div class="loginErr" id="loginErr"></div>
@@ -2443,7 +2444,7 @@ async function expSave(){
   if(kind==='fine'){ e.fineNo = g('xFineNo').value.trim(); const dd = g('xDeduct'); e.deduct = !!(dd && dd.checked && driverId); e.dedMonth = e.deduct ? (g('xDedMonth').value || date.slice(0,7)) : ''; if(!dd && old){ e.deduct = !!old.deduct; e.dedMonth = old.dedMonth||''; } }
   const pd = g('xPaid');
   e.paid = pd ? pd.checked : !!(old && old.paid);
-  if(e.paid){ if(old && old.paid){ e.paidAt = old.paidAt; e.paidBy = old.paidBy; e.paidByName = old.paidByName; } else { e.paidAt = Date.now(); e.paidBy = ME.id; e.paidByName = ME.name||ME.username; } }
+  if(e.paid){ if(old && old.paid){ e.paidAt = old.paidAt; if(old.paidDate) e.paidDate = old.paidDate; e.paidBy = old.paidBy; e.paidByName = old.paidByName; } else { e.paidAt = Date.now(); e.paidDate = localDateStr(); e.paidBy = ME.id; e.paidByName = ME.name||ME.username; } }
   /* منع التكرار الظاهر */
   if(!old){
     const dup = (await expQuery(date, date)).find(x=>x.carId===carId && x.typeId===typeId && x.amount===amount && x.driverId===driverId);
@@ -2451,6 +2452,7 @@ async function expSave(){
   }
   const ok = await expPut(e, old);
   if(!ok){ alert('تعذّر الحفظ. تحقق من الاتصال وأعد المحاولة.'); return; }
+  await coSyncVeh([old && old.paidDate, e.paidDate]);
   await expSyncFine(e, old);
   if(e.km && car && e.km > (+car.km||0)){ car.km = e.km; await sSet('vehicles', VEHICLES); }
   const mid = g('xMaintItem') ? g('xMaintItem').value : '';
@@ -2483,7 +2485,9 @@ function openExpDetail(id){
 async function expSetPaid(ids, v){
   if(!need('exp_pay')) return;
   const list = ids.map(i=>EXP_MEM.get(i)).filter(Boolean).filter(e=>!!e.paid!==!!v); if(!list.length) return;
-  for(const e of list){ e.paid = !!v; if(v){ e.paidAt = Date.now(); e.paidBy = ME.id; e.paidByName = ME.name||ME.username; } else { delete e.paidAt; delete e.paidBy; delete e.paidByName; } await expPut(e, e); }
+  const syncDates = new Set();
+  for(const e of list){ e.paid = !!v; if(v){ e.paidAt = Date.now(); e.paidDate = localDateStr(); e.paidBy = ME.id; e.paidByName = ME.name||ME.username; syncDates.add(e.paidDate); } else { if(e.paidDate) syncDates.add(e.paidDate); delete e.paidAt; delete e.paidDate; delete e.paidBy; delete e.paidByName; } await expPut(e, e); }
+  await coSyncVeh([...syncDates]);
   logAudit('exp_pay', `${v?'تسديد':'إلغاء تسديد'} ${list.length} مصروف — ${drvMoney(expSum(list))} د.ع`, list.slice(0,40).map(e=>`${e.date} — ${expDrvName(e.driverId)} — ${expTypeName(e.typeId)} ${drvMoney(e.amount)}`));
   render();
 }
@@ -2493,6 +2497,7 @@ async function expDelete(id){
   await sMerge('exp:'+e.date.slice(0,7), {['x_'+e.id]:null});
   if(e.deduct && e.dedMonth) await sMerge('dpay:'+e.dedMonth, {['e_fine_'+e.id]:null});
   EXP_MEM.delete(id);
+  if(e.paid && e.paidDate) await coSyncVeh([e.paidDate]);
   logAudit('exp_del', `حذف مصروف ${expTypeName(e.typeId)} ${drvMoney(e.amount)} — ${expDrvName(e.driverId)}`, [`التاريخ: ${e.date}`, `السيارة: ${vehName(e.carId)||'—'}`, `الحالة: ${e.paid?'مدفوع':'غير مدفوع'}`, e.note?('ملاحظات: '+e.note):'']);
   closeModal(); render();
 }
@@ -2502,7 +2507,7 @@ function expCardHtml(e){
     <div class="ic">${esc(t?t.icon:'🧾')}</div>
     <div style="flex:1;min-width:0;"><b>${esc(t?t.label:'—')}</b> <span class="tag ${e.paid?'ok':'soon'}">${e.paid?'مدفوع':'غير مدفوع'}</span>
       <div class="muted" style="font-size:12.5px;">${esc(expDrvName(e.driverId))} • ${esc(vehName(e.carId)||'—')}</div>
-      <div class="muted" style="font-size:12px;">${esc(weekdayName(e.date).slice(0,3))} ${fmtDateSlash(e.date)}${e.km?' • '+drvMoney(e.km)+' كم':''}${e.note?' • '+esc(e.note):''}</div></div>
+      <div class="muted" style="font-size:12px;">${esc(weekdayName(e.date).slice(0,3))} ${fmtDateSlash(e.date)}${e.km?' • '+drvMoney(e.km)+' كم':''}${(e.paid&&e.paidDate)?' • سُدِّد '+fmtDateSlash(e.paidDate):''}${e.note?' • '+esc(e.note):''}</div></div>
     <div class="amt">${drvMoney(e.amount)}</div></div>`;
 }
 /* ---- القوالب ---- */
@@ -2604,7 +2609,17 @@ function expDrawList(){
   const unpaid = list.filter(e=>!e.paid);
   body.innerHTML = `<div class="grid3" style="margin-bottom:10px;"><div class="statBox"><b>${list.length}</b><span>مصروف</span></div><div class="statBox"><b>${drvMoney(expSum(list))}</b><span>المجموع</span></div><div class="statBox"><b>${drvMoney(expSum(unpaid))}</b><span>غير مدفوع</span></div></div>
     ${can('exp_pay')&&unpaid.length?`<button class="btn btn-outline" style="margin-bottom:10px;" onclick="expPayList()">💵 اعتبار غير المدفوع (${unpaid.length}) مدفوعًا</button>`:''}
-    ${list.map(expCardHtml).join('')||'<div class="card"><p class="muted">لا توجد مصاريف مطابقة.</p></div>'}`;
+    ${expDayCards(list)}`;
+}
+function expDayCards(list){
+  if(!list.length) return '<div class="card"><p class="muted">لا توجد مصاريف مطابقة.</p></div>';
+  const m = {}; list.forEach(e=>{ (m[e.date] = m[e.date]||[]).push(e); });
+  return Object.keys(m).sort().reverse().map(d=>{
+    const L = m[d].sort((a,b)=>(a.t||0)-(b.t||0)), un = L.filter(e=>!e.paid);
+    return `<div class="card" style="padding:10px;"><div class="cardHead"><h2>📅 ${esc(coDayLabel(d))}</h2></div>${L.map(expCardHtml).join('')}
+      <div class="workerRow" style="padding:8px 2px;border-top:2px solid var(--border);"><b>مجموع اليوم</b><b>${drvMoney(expSum(L))}</b></div>
+      ${un.length?`<div class="workerRow" style="padding:2px;"><span class="muted">غير مدفوع</span><b>${drvMoney(expSum(un))}</b></div>`:''}</div>`;
+  }).join('');
 }
 function expPayList(){
   const f = EXP_L, list = (window.__expListData||[]).filter(e=>!e.paid && (!f.driver||e.driverId===f.driver) && (!f.car||e.carId===f.car) && (!f.type||e.typeId===f.type) && (!f.q||(e.note||'').indexOf(f.q)>=0));
@@ -5152,8 +5167,8 @@ async function renderCoExp(app){
       const list = days[d].sort((a,b)=>(a.t||0)-(b.t||0)); let sum = 0; list.forEach(e=>{ sum += (+e.amount||0); });
       return `<div class="card" style="page-break-inside:avoid;">
         <div class="cardHead"><h2>📅 ${esc(coDayLabel(d))}</h2></div>
-        ${list.map(e=>`<div class="workerRow" style="padding:7px 2px;"><div class="workerInfo"><b>${esc(e.note||'—')}</b>${e.byName?`<span class="muted" style="font-size:12px;">${esc(e.byName)}</span>`:''}</div>
-          <div style="display:flex;align-items:center;gap:6px;"><b>${drvMoney(e.amount)}</b>${edit?`<button class="iconGhost pdfHide" onclick="coEdit('${e.id}','${d}')">✏️</button><button class="iconGhost pdfHide" onclick="coDel('${e.id}','${d}')">🗑️</button>`:''}</div></div>`).join('')}
+        ${list.map(e=>`<div class="workerRow" style="padding:7px 2px;"><div class="workerInfo"><b>${esc(e.note||'—')}</b>${e.src==='veh'?'<span class="muted" style="font-size:12px;">🚗 تلقائي من مصاريف السيارات</span>':(e.byName?`<span class="muted" style="font-size:12px;">${esc(e.byName)}</span>`:'')}</div>
+          <div style="display:flex;align-items:center;gap:6px;"><b>${drvMoney(e.amount)}</b>${(edit && !e.src)?`<button class="iconGhost pdfHide" onclick="coEdit('${e.id}','${d}')">✏️</button><button class="iconGhost pdfHide" onclick="coDel('${e.id}','${d}')">🗑️</button>`:''}</div></div>`).join('')}
         <div class="workerRow" style="padding:8px 2px;border-top:2px solid var(--border);"><b>مجموع اليوم</b><b>${drvMoney(sum)}</b></div>
       </div>`;
     }).join('') : '<div class="card"><p class="muted">لا توجد صرفيات في هذا الشهر.</p></div>'}
@@ -5163,6 +5178,22 @@ async function renderCoExp(app){
     </div>
     </div>`;
   refreshCoAlertBanner();
+}
+/* سطر تلقائي لكل (يوم تسديد + سائق) من مصاريف السيارات المسدَّدة */
+async function coSyncVeh(dates){
+  const ds = [...new Set((dates||[]).filter(Boolean))]; if(!ds.length) return;
+  const all = await expQueryAll();
+  for(const d of ds){
+    const ym = d.slice(0,7), pre = 'v_'+d+'_', groups = new Map();
+    all.filter(e=>e.paid && e.paidDate===d).forEach(e=>{ const k = e.driverId||'-', g = groups.get(k)||{n:0,amt:0}; g.n++; g.amt += (+e.amount||0); groups.set(k,g); });
+    const doc = (await sGet('coexp:'+ym, {})) || {}, patch = {};
+    Object.keys(doc).forEach(id=>{ const v = doc[id]; if(v && v.src==='veh' && v.date===d && !groups.has(id.slice(pre.length))) patch[id] = null; });
+    groups.forEach((g,k)=>{
+      const id = pre+k, old = doc[id];
+      patch[id] = {date:d, amount:g.amt, note:`🚗 تسديد مصاريف سيارات — ${k==='-'?'بدون سائق':expDrvName(k)} (${g.n} مصروف)`, src:'veh', t: old?old.t:Date.now(), by: old?old.by:ME.id, byName: old?old.byName:(ME.name||ME.username)};
+    });
+    if(Object.keys(patch).length) await sMerge('coexp:'+ym, patch);
+  }
 }
 function coPdf(share){ exportPDF('coArea', 'صرفيات_الشركة_'+CO.ym+'.pdf', !!share); }
 async function coNotify(kind, e, date, extra){
@@ -5212,6 +5243,7 @@ async function coAdd(){
 async function coEdit(id, date){
   if(!need('co_edit')) return;
   const ym = date.slice(0,7), doc = await sGet('coexp:'+ym, {}) || {}, e = doc[id]; if(!e) return;
+  if(e.src){ alert('هذا السطر تلقائي من مصاريف السيارات. يتغير بتغيير تسديد المصروف نفسه.'); return; }
   const a = prompt('المبلغ', e.amount); if(a===null) return;
   const amount = Math.round(Number(arDigits(a))||0); if(!(amount>0)){ alert('المبلغ غير صحيح'); return; }
   const n = prompt('الملاحظة', e.note||''); if(n===null) return;
@@ -5224,6 +5256,7 @@ async function coEdit(id, date){
 async function coDel(id, date){
   if(!need('co_edit')) return;
   const ym = date.slice(0,7), doc = await sGet('coexp:'+ym, {}) || {}, e = doc[id]; if(!e) return;
+  if(e.src){ alert('هذا السطر تلقائي من مصاريف السيارات. يتغير بتغيير تسديد المصروف نفسه.'); return; }
   if(!confirm(`حذف صرفية ${drvMoney(e.amount)}${e.note?' — '+e.note:''}؟`)) return;
   const ok = await sMerge('coexp:'+ym, {[id]:null});
   if(!ok){ alert('تعذّر الحذف'); return; }
