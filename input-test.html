@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختبار الكتابة</title>
+<style>
+  body{font-family:sans-serif;margin:0;padding:16px;background:#f7f5f1;color:#222;}
+  h1{font-size:18px;margin:0 0 12px;}
+  .box{background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px;margin-bottom:12px;}
+  label{display:block;font-weight:700;margin-bottom:6px;font-size:14px;}
+  input,textarea{width:100%;box-sizing:border-box;padding:12px;font-size:16px;border:1.5px solid #bbb;border-radius:10px;background:#fff;color:#000;}
+  .log{font-family:monospace;font-size:12px;white-space:pre-wrap;background:#111;color:#8f8;border-radius:10px;padding:10px;min-height:90px;direction:ltr;text-align:left;}
+  .res{font-size:14px;margin-top:6px;}
+</style>
+</head>
+<body>
+<h1>🔧 اختبار الكتابة في الحقول</h1>
+
+<div class="box">
+  <label>1) حقل عادي (جرّب الكتابة بالعربي والإنجليزي)</label>
+  <input id="t1" type="text" placeholder="اكتب هنا">
+  <div class="res" id="r1"></div>
+</div>
+
+<div class="box">
+  <label>2) حقل بنفس خصائص حقل الدخول</label>
+  <input id="t2" name="user" type="text" inputmode="text" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="username">
+  <div class="res" id="r2"></div>
+</div>
+
+<div class="box">
+  <label>3) كلمة مرور</label>
+  <input id="t3" type="password" autocomplete="off" placeholder="password">
+  <div class="res" id="r3"></div>
+</div>
+
+<div class="box">
+  <label>سجل الأحداث (آخر 12 حدثًا من لوحة المفاتيح)</label>
+  <div class="log" id="log">لم يصل أي حدث بعد. اضغط على حقل واكتب حرفًا.</div>
+</div>
+
+<script>
+  const lines = [];
+  function log(msg){ lines.unshift(msg); if(lines.length>12) lines.pop(); document.getElementById('log').textContent = lines.join('\n'); }
+  ['t1','t2','t3'].forEach((id,i)=>{
+    const el = document.getElementById(id), res = document.getElementById('r'+(i+1));
+    ['keydown','beforeinput','input','compositionstart','compositionend','focus','blur'].forEach(ev=>{
+      el.addEventListener(ev, e=>{ log(id+' '+ev+(e.data!=null?' data='+JSON.stringify(e.data):'')+(e.key?' key='+e.key:'')); });
+    });
+    el.addEventListener('input', ()=>{ res.textContent = 'طول النص المخزَّن في الحقل: ' + el.value.length + (el.value.length ? ' ✅' : ' ❌'); });
+  });
+</script>
+</body>
+</html>
