@@ -358,6 +358,7 @@
     <a href="#/xlist" data-route="xlist"><span class="ic">🧾</span>المصاريف</a>
     <a href="#/xreport" data-route="xreport"><span class="ic">📊</span>الكشوفات</a>
     <a href="#/xmaint" data-route="xmaint"><span class="ic">🔧</span>الصيانة<span class="navBadge hidden" id="maintBadge"></span></a>
+    <a href="#/xcars" data-route="xcars"><span class="ic">🚙</span>السيارات</a>
     <a href="#/more" data-route="more"><span class="ic">⋯</span>المزيد</a>
   </nav>
   <nav class="bottomNav hidden" id="navCo">
@@ -550,7 +551,7 @@ const PERM_PRESETS = {
   viewer:{label:'مشاهدة فقط', perms:['workers_view','attendance_view','week_view']},
   accountant:{label:'محاسب (رواتب + تقارير)', perms:['workers_view','attendance_view','week_view','payroll_view','payroll_edit','week_lock','reports_view','search_view','export']}
 };
-const ROUTE_PERM = {home:null, more:null, workers:'workers_view', attendance:'attendance_view', week:'week_view', payroll:'payroll_view', reports:'reports_view', search:'search_view', audit:'audit_view', dhome:'drv_view', dlist:'drv_view', dattend:'drv_view', dpay:'drv_pay', xhome:'exp_view', xlist:'exp_view', xreport:'exp_report', xmaint:'exp_view', xsetup:'exp_manage', chome:'co_view'};
+const ROUTE_PERM = {home:null, more:null, workers:'workers_view', attendance:'attendance_view', week:'week_view', payroll:'payroll_view', reports:'reports_view', search:'search_view', audit:'audit_view', dhome:'drv_view', dlist:'drv_view', dattend:'drv_view', dpay:'drv_pay', xhome:'exp_view', xlist:'exp_view', xreport:'exp_report', xmaint:'exp_view', xsetup:'exp_manage', chome:'co_view', xcars:'exp_view'};
 function isAdmin(){ return !!(ME && ME.role==='admin'); }
 /* صلاحيات الإرسال الجديدة: المستخدم القديم (لم يُحفظ بعد بالنظام الجديد) يرثها من «تسجيل وتعديل الحضور» حتى لا ينكسر عمله */
 const SEND_PERMS = ['att_send','att_copy','att_send_opts','att_send_resend','att_send_past','att_lock','att_transfer','att_mark_all','att_voice','rot_use'];
@@ -2324,7 +2325,7 @@ function expPeriodHtml(){
     ${P.preset==='custom'?`<div class="grid2"><div class="field" style="margin:0;"><label>من</label><input type="date" value="${P.from}" onchange="EXP_P.from=this.value;expRerender()"></div><div class="field" style="margin:0;"><label>إلى</label><input type="date" value="${P.to}" onchange="EXP_P.to=this.value;expRerender()"></div></div>`:''}
   </div>`;
 }
-function expRerender(){ const r = routeOf(location.hash), f = {xlist:renderExpList, xreport:renderExpReport, xhome:renderExpHome}[r]; if(f) f(document.getElementById('app')); }
+function expRerender(){ const r = routeOf(location.hash), f = {xlist:renderExpList, xreport:renderExpReport, xhome:renderExpHome, xcars:renderExpCars}[r]; if(f) f(document.getElementById('app')); }
 /* ---- الزر العائم + شارة الصيانة ---- */
 function expSyncFab(){
   const route = routeOf(location.hash); let f = document.getElementById('expFab');
@@ -2383,8 +2384,10 @@ function openExpModal(id, preset){
     <div class="chipSel" id="xTypes" style="margin-top:6px;">${types.map(t=>`<button type="button" class="${t.id===p.typeId?'on':''}" data-t="${t.id}" onclick="expPickType('${t.id}')">${esc(t.icon)} ${esc(t.label)}</button>`).join('')}</div>
     <div class="field"><label>المبلغ (د.ع)</label><input id="xAmount" type="number" inputmode="numeric" value="${p.amount}">
       <div class="chipSel" style="margin:6px 0 0;">${(EXP_CFG.quick||[]).map(q=>`<button type="button" onclick="document.getElementById('xAmount').value=${q}">${drvMoney(q)}</button>`).join('')}</div></div>
-    <div class="field"><label>قراءة العدّاد (كم) — اختياري <span id="xKmHint" class="muted"></span></label><input id="xKm" type="number" inputmode="numeric" value="${p.km||''}"></div>
-    <div id="xFuel" class="field hidden"><label>اللترات — اختياري</label><input id="xLiters" type="number" step="0.1" inputmode="decimal" value="${p.liters||''}"></div>
+    <div class="field"><label>قراءة العدّاد (كم) — اختياري <span id="xKmHint" class="muted"></span></label><input id="xKm" type="number" inputmode="numeric" value="${p.km||''}" oninput="expFormUpdate()"></div>
+    <div id="xFuel" class="hidden"><div class="field"><label>اللترات — اختياري</label><input id="xLiters" type="number" step="0.1" inputmode="decimal" value="${p.liters||''}"></div>
+      <label style="display:flex;gap:8px;align-items:center;margin:2px 0 8px;cursor:pointer;"><input type="checkbox" id="xFull" ${p.full?'checked':''} style="width:18px;height:18px;flex:none;"> ⛽ تعبئة كاملة (امتلأ الخزان) — لحساب الاستهلاك</label>
+      <div id="xFuelInfo"></div></div>
     <div id="xFine" class="hidden">
       <div class="field"><label>رقم الغرامة</label><input id="xFineNo" value="${esc(p.fineNo||'')}"></div>
       ${can('exp_fine')?`<label style="display:flex;gap:8px;align-items:center;margin:4px 0 8px;cursor:pointer;"><input type="checkbox" id="xDeduct" ${p.deduct?'checked':''} onchange="expFormUpdate()" style="width:18px;height:18px;flex:none;"> خصم من راتب السائق</label>
@@ -2413,7 +2416,21 @@ function expFormUpdate(){
   g('xFuel').classList.toggle('hidden', kind!=='fuel');
   g('xFine').classList.toggle('hidden', kind!=='fine');
   const carId = g('xCar').value, car = vehFind(carId);
-  g('xKmHint').textContent = car && +car.km>0 ? '(آخر قراءة: '+drvMoney(car.km)+')' : '';
+  { const nm = (EXP_CFG.maint||[]).filter(m=>m.carId===carId && m.active!==false).map(m=>({m, st:maintStatus(m)})).filter(x=>x.st.remKm!==null).sort((a,b)=>a.st.remKm-b.st.remKm)[0];
+    g('xKmHint').textContent = (car && +car.km>0 ? '(آخر قراءة: '+drvMoney(car.km)+')' : '') + (nm ? ' • أقرب صيانة: '+nm.m.item+' ('+maintRemText(nm.st).split(' • ')[0]+')' : ''); }
+  const fi = g('xFuelInfo');
+  if(fi){
+    fi.innerHTML = '';
+    if(kind==='fuel' && carId){
+      const dt = g('xDate').value || localDateStr(), km = Math.round(Number(g('xKm').value)||0);
+      const prev = (window.__expAll||[]).filter(e=>e.carId===carId && expKind(e.typeId)==='fuel' && +e.km>0 && e.id!==EXP_FORM.editId && e.date<=dt).sort(fuelCmp).pop();
+      if(prev){
+        let t = 'آخر تعبئة: '+fmtDateSlash(prev.date)+' — عدّاد '+drvMoney(prev.km), cls = 'info';
+        if(km>0){ const d = km - prev.km; if(d>0) t += ' • مشت '+drvMoney(d)+' كم منذ آخر تعبئة'; else { t += ' • ⚠️ القراءة أقل من عدّاد آخر تعبئة أو تساويه'; cls = 'warn'; } }
+        fi.innerHTML = '<div class="banner '+cls+'" style="margin-bottom:8px;font-size:13px;">'+t+'</div>';
+      }
+    }
+  }
   const items = (EXP_CFG.maint||[]).filter(m=>m.carId===carId && m.active!==false);
   const mi = g('xMaintItem');
   if(mi){ const cur = mi.value; mi.innerHTML = '<option value="">— لا شيء —</option>' + items.map(m=>`<option value="${m.id}" ${m.id===cur?'selected':''}>${esc(m.item)}</option>`).join(''); }
@@ -2437,10 +2454,14 @@ async function expSave(){
   if(!(amount>0)){ alert('اكتب المبلغ'); return; }
   if(!driverId && !carId){ alert('اختر السائق أو السيارة'); return; }
   const car = vehFind(carId);
+  if(expKind(typeId)==='fuel' && km>0 && carId){
+    const pv = (window.__expAll||[]).filter(x=>x.carId===carId && expKind(x.typeId)==='fuel' && +x.km>0 && x.id!==(old?old.id:'') && x.date<=date).sort(fuelCmp).pop();
+    if(pv && km <= pv.km && !confirm('⚠️ عدّاد هذه التعبئة ('+drvMoney(km)+') لا يزيد عن عدّاد التعبئة السابقة ('+drvMoney(pv.km)+' بتاريخ '+fmtDateSlash(pv.date)+').\nقد يكون خطأ في الكتابة. هل تريد المتابعة؟')) return;
+  }
   if(km>0 && car && +car.km>0 && km < +car.km && !confirm('⚠️ قراءة العدّاد ('+drvMoney(km)+') أقل من آخر قراءة لهذه السيارة ('+drvMoney(car.km)+').\nهل تريد المتابعة؟')) return;
   const kind = expKind(typeId);
   const e = {id: old ? old.id : uid('x'), date, driverId, carId, typeId, amount, note, km: km||null, t: old ? old.t : Date.now(), by: old ? old.by : ME.id, byName: old ? old.byName : (ME.name||ME.username)};
-  if(kind==='fuel') e.liters = Number(g('xLiters').value)||null;
+  if(kind==='fuel'){ e.liters = Number(g('xLiters').value)||null; const fx = g('xFull'); e.full = fx ? fx.checked : !!(old && old.full); }
   if(kind==='fine'){ e.fineNo = g('xFineNo').value.trim(); const dd = g('xDeduct'); e.deduct = !!(dd && dd.checked && driverId); e.dedMonth = e.deduct ? (g('xDedMonth').value || date.slice(0,7)) : ''; if(!dd && old){ e.deduct = !!old.deduct; e.dedMonth = old.dedMonth||''; } }
   const pd = g('xPaid');
   e.paid = pd ? pd.checked : !!(old && old.paid);
@@ -2454,7 +2475,7 @@ async function expSave(){
   if(!ok){ alert('تعذّر الحفظ. تحقق من الاتصال وأعد المحاولة.'); return; }
   await coSyncVeh([old && old.paidDate, e.paidDate]);
   await expSyncFine(e, old);
-  if(e.km && car && e.km > (+car.km||0)){ car.km = e.km; await sSet('vehicles', VEHICLES); }
+  if(e.km && car && e.km > (+car.km||0)){ car.km = e.km; car.kmDate = date; await sSet('vehicles', VEHICLES); }
   const mid = g('xMaintItem') ? g('xMaintItem').value : '';
   if(mid && kind==='maint'){
     const m = EXP_CFG.maint.find(x=>x.id===mid);
@@ -2507,7 +2528,7 @@ function expCardHtml(e){
     <div class="ic">${esc(t?t.icon:'🧾')}</div>
     <div style="flex:1;min-width:0;"><b>${esc(t?t.label:'—')}</b> <span class="tag ${e.paid?'ok':'soon'}">${e.paid?'مدفوع':'غير مدفوع'}</span>
       <div class="muted" style="font-size:12.5px;">${esc(expDrvName(e.driverId))} • ${esc(vehName(e.carId)||'—')}</div>
-      <div class="muted" style="font-size:12px;">${esc(weekdayName(e.date).slice(0,3))} ${fmtDateSlash(e.date)}${e.km?' • '+drvMoney(e.km)+' كم':''}${(e.paid&&e.paidDate)?' • سُدِّد '+fmtDateSlash(e.paidDate):''}${e.note?' • '+esc(e.note):''}</div></div>
+      <div class="muted" style="font-size:12px;">${esc(weekdayName(e.date).slice(0,3))} ${fmtDateSlash(e.date)}${e.km?' • '+drvMoney(e.km)+' كم':''}${(e.paid&&e.paidDate)?' • سُدِّد '+fmtDateSlash(e.paidDate):''}${e.note?' • '+esc(e.note):''}</div>${expFuelLine(e)}</div>
     <div class="amt">${drvMoney(e.amount)}</div></div>`;
 }
 /* ---- القوالب ---- */
@@ -2569,7 +2590,7 @@ function insightsHtml(list){ return list.length ? list.map(i=>`<div class="banne
 async function renderExpHome(app){
   if(!need('exp_view')) return;
   const ym = ymNow(), per = {from:ym+'-01', to:monthEnd(ym)}, pym = ymAdd(ym,-1);
-  const cur = await expQuery(per.from, per.to), prev = await expQuery(pym+'-01', monthEnd(pym)), all = await expQueryAll();
+  const cur = await expQuery(per.from, per.to), prev = await expQuery(pym+'-01', monthEnd(pym)), all = await expRefreshFuel();
   const tot = expSum(cur), paid = expSum(cur.filter(e=>e.paid)), pc = expPct(tot, expSum(prev));
   const byType = {}; cur.forEach(e=>{ byType[e.typeId] = (byType[e.typeId]||0) + e.amount; });
   const topType = Object.keys(byType).sort((a,b)=>byType[b]-byType[a])[0];
@@ -2580,6 +2601,7 @@ async function renderExpHome(app){
       <div class="grid2" style="margin-bottom:8px;"><div class="statBox"><b>${drvMoney(tot)}</b><span>إجمالي المصاريف</span></div><div class="statBox"><b>${drvMoney(tot-paid)}</b><span>غير مدفوع</span></div></div>
       <div class="grid3"><div class="statBox"><b>${cur.length}</b><span>عدد المصاريف</span></div><div class="statBox"><b style="font-size:15px;">${topType?esc(expTypeName(topType)):'—'}</b><span>الأعلى نوعًا</span></div><div class="statBox"><b style="font-size:15px;">${topCar?esc(vehName(topCar.key)):'—'}</b><span>الأعلى سيارة</span></div></div></div>
     ${expTemplatesHtml()}
+    ${expHomeExtras()}
     ${alerts.length?`<div class="card"><div class="cardHead"><h2>🔧 صيانة مطلوبة</h2><button class="btn btn-outline btn-sm" style="width:auto;" onclick="location.hash='#/xmaint'">الكل</button></div>${alerts.slice(0,4).map(a=>`<div class="banner ${a.st.state==='overdue'?'danger':'warn'}" style="margin-bottom:6px;">${a.st.state==='overdue'?'🛑':'⏳'} ${esc(vehName(a.car.id))} — ${esc(a.m.item)}: ${esc(maintRemText(a.st))}</div>`).join('')}</div>`:''}
     ${ins.length?`<div class="card"><div class="cardHead"><h2>🔎 ملاحظات</h2></div>${insightsHtml(ins)}</div>`:''}
     ${dues.length?`<div class="card"><div class="cardHead"><h2>💵 غير المدفوع (ذمم)</h2></div>${dues.map(d=>`<div class="workerRow" style="padding:7px 2px;"><div class="workerInfo"><b>${esc(d.key==='-'?'بدون سائق':expDrvName(d.key))}</b><span class="muted">${d.count} مصروف</span></div><div style="display:flex;gap:8px;align-items:center;"><b>${drvMoney(d.total)}</b>${can('exp_pay')?`<button class="btn btn-primary btn-sm" style="width:auto;" onclick="expPayDriver('${d.key}')">تسديد</button>`:''}</div></div>`).join('')}</div>`:''}
@@ -2592,7 +2614,7 @@ async function renderExpList(app){
   if(!need('exp_view')) return;
   if(!EXP_L.ym) EXP_L.ym = ymNow();
   const list = await expQuery(EXP_L.ym+'-01', monthEnd(EXP_L.ym));
-  window.__expAll = await expQueryAll();
+  await expRefreshFuel();
   app.innerHTML = `
     <div class="card" style="padding:10px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><button class="btn btn-outline btn-sm" style="width:auto;" onclick="EXP_L.ym=ymAdd(EXP_L.ym,1);renderExpList(document.getElementById('app'))">‹ التالي</button><b>${esc(ymLbl(EXP_L.ym))}</b><button class="btn btn-outline btn-sm" style="width:auto;" onclick="EXP_L.ym=ymAdd(EXP_L.ym,-1);renderExpList(document.getElementById('app'))">السابق ›</button></div></div>
     <div class="card" style="padding:10px;">
@@ -2801,7 +2823,8 @@ async function maintDelete(id){
   if(!need('exp_manage')) return; const m = EXP_CFG.maint.find(x=>x.id===id); if(!m || !confirm('حذف بند «'+m.item+'»؟')) return;
   EXP_CFG.maint = EXP_CFG.maint.filter(x=>x.id!==id); await sSet('expCfg', EXP_CFG); logAudit('exp_cfg', `حذف بند صيانة «${m.item}»`); render(); expRefreshBadge();
 }
-async function maintSetKm(carId){
+function maintSetKm(carId){ openOdoModal(carId); }
+async function maintSetKmOld(carId){
   const c = vehFind(carId); if(!c) return;
   const v = prompt('قراءة العدّاد الحالية للسيارة (كم):', c.km||''); if(v===null) return;
   const km = Math.round(Number(v)||0); if(!(km>0)) return;
@@ -2920,21 +2943,21 @@ function render(){
     if(route!==firstAllowedRoute()){ location.hash = '#/' + firstAllowedRoute(); return; }
   }
   if(['dhome','dlist','dattend','dpay'].includes(route)) APP_SECTION = 'drivers';
-  else if(['xhome','xlist','xreport','xmaint','xsetup'].includes(route)) APP_SECTION = 'exp';
+  else if(['xhome','xlist','xreport','xmaint','xsetup','xcars'].includes(route)) APP_SECTION = 'exp';
   else if(route==='chome') APP_SECTION = 'co';
   else if(['home','workers','attendance','week','payroll','reports','search','audit'].includes(route)) APP_SECTION = 'workers';
   syncSectionUi();
   document.querySelectorAll('.bottomNav a').forEach(a=>{
     a.classList.toggle('active', a.dataset.route === route || (a.dataset.route==='more' && ['reports','search','settings','audit','appearance','xsetup'].includes(route)));
   });
-  const titles = {chome:'صرفيات الشركة', xhome:'لوحة مصاريف السيارات', xlist:'مصاريف السيارات', xreport:'كشوفات ومقارنات', xmaint:'صيانة السيارات', xsetup:'إعدادات المصاريف', dhome:'لوحة السواق', dlist:'السواق', dattend:'حضور السواق', dpay:'رواتب السواق', home:'الرئيسية', workers:'العمال', attendance:'الحضور اليومي', week:'كشف الأسبوع', payroll:'الرواتب', reports:'التقارير', search:'البحث', settings:'الإعدادات', more:'المزيد', audit:'سجل العمليات', appearance:'المظهر'};
+  const titles = {xcars:'بطاقات السيارات', chome:'صرفيات الشركة', xhome:'لوحة مصاريف السيارات', xlist:'مصاريف السيارات', xreport:'كشوفات ومقارنات', xmaint:'صيانة السيارات', xsetup:'إعدادات المصاريف', dhome:'لوحة السواق', dlist:'السواق', dattend:'حضور السواق', dpay:'رواتب السواق', home:'الرئيسية', workers:'العمال', attendance:'الحضور اليومي', week:'كشف الأسبوع', payroll:'الرواتب', reports:'التقارير', search:'البحث', settings:'الإعدادات', more:'المزيد', audit:'سجل العمليات', appearance:'المظهر'};
   document.getElementById('pageTitle').textContent = titles[route] || 'دفتر الحضور والرواتب';
   const app = document.getElementById('app');
   const renderers = {
     home:renderHome, workers:renderWorkers, attendance:renderAttendance, week:renderWeek,
     payroll:renderPayroll, reports:renderReports, search:renderSearch, settings:renderSettings, more:renderMore, audit:renderAudit, appearance:renderAppearance,
     dhome:renderDrvHome, dlist:renderDrvList, dattend:renderDrvAttend, dpay:renderDrvPay,
-    xhome:renderExpHome, xlist:renderExpList, xreport:renderExpReport, xmaint:renderExpMaint, xsetup:renderExpSetup, chome:renderCoExp
+    xhome:renderExpHome, xlist:renderExpList, xreport:renderExpReport, xmaint:renderExpMaint, xsetup:renderExpSetup, chome:renderCoExp, xcars:renderExpCars
   };
   (renderers[route] || renderHome)(app);
   refreshTamperBanner();
@@ -5278,6 +5301,139 @@ async function coDel(id, date){
   coNotify('del', e, date);
   logAudit('co_del', `حذف صرفية شركة ${drvMoney(e.amount)}${e.note?' — '+e.note:''}`, [`التاريخ: ${date}`]);
   renderCoExp(document.getElementById('app'));
+}
+
+
+/* ===================== العدّاد والاستهلاك وبطاقة السيارة ===================== */
+function odoDays(dt){ return Math.max(0, Math.round((new Date(localDateStr()+'T12:00:00') - new Date(dt+'T12:00:00'))/86400000)); }
+function fuelCmp(a,b){ return a.date<b.date ? -1 : (a.date>b.date ? 1 : ((a.t||0)-(b.t||0))); }
+/* مقاطع الاستهلاك: بين تعبئتين كاملتين متتاليتين (مجموع لترات ما بينهما) */
+function fuelSegments(fills){
+  const segs = []; let base = null, accL = 0, accA = 0, ok = true;
+  fills.forEach(e=>{
+    if(!base){ if(e.full) base = e; accL = 0; accA = 0; ok = true; return; }
+    if(e.km <= base.km){ if(e.full) base = e; accL = 0; accA = 0; ok = true; return; }
+    if(!(+e.liters>0)) ok = false;
+    accL += (+e.liters||0); accA += (+e.amount||0);
+    if(e.full){
+      const dist = e.km - base.km;
+      if(ok && accL>0) segs.push({id:e.id, driverId:e.driverId, date:e.date, from:base.km, to:e.km, dist, liters:accL, amount:accA, kmPerL:dist/accL, perKm:accA/dist});
+      base = e; accL = 0; accA = 0; ok = true;
+    }
+  });
+  return segs;
+}
+function fuelAvg(segs){
+  const d = segs.reduce((a,x)=>a+x.dist,0), l = segs.reduce((a,x)=>a+x.liters,0), m = segs.reduce((a,x)=>a+x.amount,0);
+  return {kmPerL: l>0 ? d/l : null, perKm: d>0 ? m/d : null, n: segs.length};
+}
+function fuelAlertFor(segs){
+  if(!segs || segs.length<2) return null;
+  const last = segs[segs.length-1], prev = fuelAvg(segs.slice(0,-1)), pct = +EXP_CFG.fuelAlertPct || 20;
+  if(prev.kmPerL && last.kmPerL < prev.kmPerL*(1-pct/100)) return {last, avg: prev.kmPerL, pct: Math.round((1-last.kmPerL/prev.kmPerL)*100)};
+  return null;
+}
+function fuelAlerts(){
+  const out = [];
+  Object.keys(window.__fuelByCar||{}).forEach(cid=>{ const car = vehFind(cid); if(!car || car.status==='archived') return; const a = fuelAlertFor(window.__fuelByCar[cid]); if(a) out.push(Object.assign({car}, a)); });
+  return out;
+}
+async function expRefreshFuel(){
+  const all = await expQueryAll();
+  window.__expAll = all;
+  const segMap = new Map(), sinceMap = new Map(), byCar = {};
+  [...new Set(all.filter(e=>e.carId && expKind(e.typeId)==='fuel').map(e=>e.carId))].forEach(cid=>{
+    const fills = all.filter(e=>e.carId===cid && expKind(e.typeId)==='fuel' && +e.km>0).sort(fuelCmp);
+    for(let i=1;i<fills.length;i++){
+      const d = fills[i].km - fills[i-1].km;
+      if(d>0) sinceMap.set(fills[i].id, {km:d, days: Math.max(0, Math.round((new Date(fills[i].date+'T12:00:00') - new Date(fills[i-1].date+'T12:00:00'))/86400000))});
+    }
+    const segs = fuelSegments(fills); byCar[cid] = segs; segs.forEach(x=>segMap.set(x.id, x));
+  });
+  window.__fuelSeg = segMap; window.__fuelSince = sinceMap; window.__fuelByCar = byCar;
+  return all;
+}
+function expFuelLine(e){
+  if(expKind(e.typeId)!=='fuel') return '';
+  const sn = (window.__fuelSince||new Map()).get(e.id), sg = (window.__fuelSeg||new Map()).get(e.id), p = [];
+  if(sn) p.push('مشت '+drvMoney(sn.km)+' كم منذ آخر تعبئة'+(sn.days?' ('+sn.days+' يوم)':''));
+  if(sg) p.push(sg.kmPerL.toFixed(1)+' كم/لتر • '+drvMoney(Math.round(sg.perKm))+' د.ع/كم');
+  if(e.full) p.push('تعبئة كاملة');
+  return p.length ? '<div style="font-size:12px;color:var(--primary-dark);">⛽ '+p.join(' • ')+'</div>' : '';
+}
+function expHomeExtras(){
+  const canOdo = can('exp_add') || can('exp_edit') || isAdmin();
+  const al = fuelAlerts().slice(0,3);
+  return `<div class="grid2" style="margin-bottom:10px;">${canOdo?`<button class="btn btn-outline" onclick="openOdoModal()">📟 تحديث العدّاد</button>`:'<span></span>'}<button class="btn btn-outline" onclick="location.hash='#/xcars'">🚙 بطاقات السيارات</button></div>`
+    + al.map(a=>`<div class="banner warn" style="margin-bottom:6px;">⛽ ${esc(vehName(a.car.id))}: آخر تعبئة ${a.last.kmPerL.toFixed(1)} كم/لتر مقابل معدلها ${a.avg.toFixed(1)} (أقل بـ ${a.pct}%)</div>`).join('');
+}
+/* ---- تحديث العدّاد بدون مصروف ---- */
+function openOdoModal(carId){
+  if(!(can('exp_add') || can('exp_edit') || isAdmin())){ alert('ليس لديك صلاحية لتنفيذ هذا الإجراء'); return; }
+  const cars = VEHICLES.filter(v=>v.status!=='archived').sort((a,b)=>(a.no||0)-(b.no||0));
+  if(!cars.length){ alert('لا توجد سيارات. أضفها من إعدادات المصاريف.'); return; }
+  const cid = (carId && vehFind(carId)) ? carId : cars[0].id;
+  showModal(`<h3>📟 تحديث العدّاد</h3>
+    <div class="field"><label>السيارة</label><select id="oCar" onchange="odoHint()">${cars.map(v=>`<option value="${v.id}" ${v.id===cid?'selected':''}>${esc(vehName(v.id))}</option>`).join('')}</select></div>
+    <div class="grid2"><div class="field"><label>القراءة الحالية (كم)</label><input id="oKm" type="number" inputmode="numeric" oninput="odoHint()"></div>
+    <div class="field"><label>التاريخ</label><input id="oDate" type="date" value="${localDateStr()}"></div></div>
+    <div id="oHint" style="margin-bottom:8px;"></div>
+    <footer class="formActions"><button class="btn btn-primary" onclick="odoSave()">💾 حفظ</button><button class="btn btn-outline" onclick="closeModal()">إلغاء</button></footer>`);
+  odoHint();
+}
+function odoHint(){
+  const car = vehFind(document.getElementById('oCar').value), h = document.getElementById('oHint'); if(!car || !h) return;
+  const km = Math.round(Number(document.getElementById('oKm').value)||0);
+  let t = car.km ? 'آخر قراءة: '+drvMoney(car.km)+' كم'+(car.kmDate?' ('+fmtDateSlash(car.kmDate)+')':'') : 'لا توجد قراءة سابقة', cls = 'info';
+  if(km>0 && car.km){ const d = km - car.km; if(d>=0) t += ' • مشت '+drvMoney(d)+' كم منذ آخر قراءة'; else { t += ' • ⚠️ القراءة أقل من آخر قراءة'; cls = 'warn'; } }
+  h.innerHTML = '<div class="banner '+cls+'" style="font-size:13px;">'+t+'</div>';
+}
+async function odoSave(){
+  const c = vehFind(document.getElementById('oCar').value); if(!c) return;
+  const km = Math.round(Number(arDigits(document.getElementById('oKm').value))||0), date = document.getElementById('oDate').value || localDateStr();
+  if(!(km>0)){ alert('اكتب قراءة العدّاد'); return; }
+  if(c.km && km < c.km && !confirm('القراءة ('+drvMoney(km)+') أقل من آخر قراءة ('+drvMoney(c.km)+'). هل تريد المتابعة؟')) return;
+  const old = c.km||0; c.km = km; c.kmDate = date;
+  c.kmLog = (c.kmLog||[]).concat([{km, date, by: ME.name||ME.username}]).slice(-30);
+  await sSet('vehicles', VEHICLES);
+  logAudit('exp_cfg', 'تحديث عدّاد '+vehName(c.id), [drvMoney(old)+' ← '+drvMoney(km), 'التاريخ: '+date]);
+  closeModal(); toast('تم تحديث العدّاد ✅'); render(); expRefreshBadge();
+}
+/* ---- بطاقات السيارات ---- */
+async function renderExpCars(app){
+  if(!need('exp_view')) return;
+  const all = await expRefreshFuel(), ym = ymNow();
+  const cars = VEHICLES.filter(v=>v.status!=='archived').sort((a,b)=>(a.no||0)-(b.no||0));
+  const canOdo = can('exp_add') || can('exp_edit') || isAdmin();
+  app.innerHTML = `<div class="card" style="padding:10px 14px;margin-bottom:8px;"><div class="cardHead" style="margin:0;"><h2>🚙 بطاقات السيارات</h2>${canOdo?`<button class="btn btn-primary btn-sm" style="width:auto;" onclick="openOdoModal()">📟 تحديث العدّاد</button>`:''}</div></div>`
+    + (cars.length ? cars.map(c=>expCarCard(c, all, ym, canOdo)).join('') : '<div class="card"><p class="muted">لا توجد سيارات. أضفها من إعدادات المصاريف.</p></div>');
+}
+function expCarCard(c, all, ym, canOdo){
+  const row = (l,v)=>`<div class="workerRow" style="padding:5px 2px;gap:10px;"><span class="muted">${l}</span><b style="text-align:left;">${v}</b></div>`;
+  const mine = all.filter(e=>e.carId===c.id);
+  const drivers = DRIVERS.filter(d=>d.carId===c.id && d.status!=='archived').map(d=>d.name);
+  const fills = mine.filter(e=>expKind(e.typeId)==='fuel').sort(fuelCmp), lf = fills[fills.length-1];
+  const segs = (window.__fuelByCar||{})[c.id] || [], av = fuelAvg(segs), al = fuelAlertFor(segs);
+  const stale = c.kmDate ? odoDays(c.kmDate) : null, staleDays = +EXP_CFG.odoStaleDays || 7;
+  const sinceFill = (lf && +lf.km>0 && +c.km>0 && c.km>=lf.km) ? c.km - lf.km : null;
+  const maint = (EXP_CFG.maint||[]).filter(m=>m.carId===c.id && m.active!==false).map(m=>({m, st:maintStatus(m)})).sort((a,b)=>(a.st.remKm===null?1e9:a.st.remKm)-(b.st.remKm===null?1e9:b.st.remKm)).slice(0,3);
+  const lastMaint = mine.filter(e=>expKind(e.typeId)==='maint').sort(fuelCmp).pop();
+  const monthTot = expSum(mine.filter(e=>e.date.slice(0,7)===ym));
+  const bd = {}; segs.forEach(x=>{ const k = x.driverId||'-'; (bd[k] = bd[k]||[]).push(x); });
+  const drvLines = Object.keys(bd).map(k=>{ const a = fuelAvg(bd[k]); return row(esc(k==='-'?'بدون سائق':expDrvName(k)), (a.kmPerL?a.kmPerL.toFixed(1):'—')+' كم/لتر'); }).join('');
+  return `<div class="card"><div class="cardHead"><h2>🚙 ${esc(vehName(c.id))}</h2></div>
+    ${(!c.km || (stale!==null && stale>staleDays)) ? `<div class="banner warn" style="margin-bottom:8px;font-size:13px;">${!c.km?'لم يُسجَّل عدّاد لهذه السيارة بعد.':'لم يُحدَّث العدّاد منذ '+stale+' يوم.'} حدّثه لتبقى حسابات الصيانة والمسافة دقيقة.</div>`:''}
+    ${al?`<div class="banner danger" style="margin-bottom:8px;font-size:13px;">⛽ آخر تعبئة ${al.last.kmPerL.toFixed(1)} كم/لتر مقابل معدل السيارة ${al.avg.toFixed(1)} — استهلاك أعلى بنسبة ${al.pct}%. راجع الوقود أو حالة السيارة.</div>`:''}
+    ${row('السائق', drivers.length?esc(drivers.join('، ')):'—')}
+    ${row('آخر عدّاد', c.km ? drvMoney(c.km)+' كم'+(stale!==null?' <span class="muted" style="font-weight:500;">('+(stale?stale+' يوم':'اليوم')+')</span>':'') : '—')}
+    ${row('مشت منذ آخر تعبئة', sinceFill!==null ? drvMoney(sinceFill)+' كم' : '—')}
+    ${row('آخر تعبئة', lf ? fmtDateSlash(lf.date)+' — '+drvMoney(lf.amount)+(lf.liters?' — '+lf.liters+' لتر':'') : '—')}
+    ${row('معدل الاستهلاك', av.kmPerL ? av.kmPerL.toFixed(1)+' كم/لتر • '+drvMoney(Math.round(av.perKm))+' د.ع/كم' : '<span class="muted" style="font-weight:500;font-size:12px;">يحتاج تعبئتين كاملتين متتاليتين بالعدّاد واللترات</span>')}
+    ${row('آخر صيانة', lastMaint ? fmtDateSlash(lastMaint.date)+(lastMaint.km?' — '+drvMoney(lastMaint.km)+' كم':'') : '—')}
+    ${maint.map(x=>row('🔧 '+esc(x.m.item), '<span class="'+(x.st.state==='overdue'?'':'')+'">'+(x.st.state==='overdue'?'🛑 ':(x.st.state==='soon'?'⏳ ':''))+esc(maintRemText(x.st))+'</span>')).join('')}
+    ${row('مصاريف '+esc(ymLbl(ym)), drvMoney(monthTot))}
+    ${drvLines?`<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);"><span class="muted" style="font-size:12.5px;">الاستهلاك حسب السائق</span>${drvLines}</div>`:''}
+    <div class="grid2" style="margin-top:10px;">${canOdo?`<button class="btn btn-outline" onclick="openOdoModal('${c.id}')">📟 تحديث العدّاد</button>`:'<span></span>'}${can('exp_add')?`<button class="btn btn-primary" onclick="openExpModal(null,{carId:'${c.id}'})">➕ مصروف</button>`:'<span></span>'}</div></div>`;
 }
 
 /* ===================== SEARCH ===================== */
