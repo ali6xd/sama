@@ -158,6 +158,18 @@
   textarea.pasteBox{min-height:150px;resize:vertical;font-size:14.5px;line-height:1.7;}
 
   :root{--navLift:0px;}
+  .rp-nav{display:flex;gap:6px;overflow-x:auto;padding:8px 0 0;}
+  .rp-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px;}
+  .rp-k{text-align:center;padding:10px;border-radius:12px;background:var(--surface);border:1px solid var(--border);font-size:13px;}
+  .rp-k b{display:block;font-size:26px;}
+  .rp-k.r{background:rgba(217,45,32,.12);border-color:rgba(217,45,32,.45);}
+  .rp-k.a{background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.5);}
+  .rp-k.s{background:rgba(6,118,71,.13);border-color:rgba(6,118,71,.45);}
+  .rp-ch{display:inline-block;margin:3px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-size:14px;}
+  .rp-ch.late{background:rgba(217,45,32,.12);border-color:rgba(217,45,32,.6);font-weight:800;}
+  .rp-ch.sel{outline:2px solid var(--primary);}
+  .rp-bxg{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px;}
+  .rp-bx{width:100%;padding:10px 6px;text-align:center;}
   nav.bottomNav{
     padding-bottom:var(--navLift);position:fixed;bottom:0;right:0;left:0;background:var(--surface);
     border-top:1px solid var(--border);display:flex;z-index:30;
@@ -349,6 +361,7 @@
       <button data-sec="drivers" onclick="gotoSection('drivers')">🚚 السواق</button>
       <button data-sec="exp" onclick="gotoSection('exp')">🚗 مصاريف السيارات</button>
       <button data-sec="co" onclick="gotoSection('co')">🏢 صرفيات الشركة</button>
+      <button data-sec="rep" onclick="gotoSection('rep')">📑 تقارير السواق</button>
     </div>
   </header>
   <div id="app"></div>
@@ -359,6 +372,10 @@
     <a href="#/xreport" data-route="xreport"><span class="ic">📊</span>الكشوفات</a>
     <a href="#/xmaint" data-route="xmaint"><span class="ic">🔧</span>الصيانة<span class="navBadge hidden" id="maintBadge"></span></a>
     <a href="#/xcars" data-route="xcars"><span class="ic">🚙</span>السيارات</a>
+    <a href="#/more" data-route="more"><span class="ic">⋯</span>المزيد</a>
+  </nav>
+  <nav class="bottomNav hidden" id="navRep">
+    <a href="#/rhome" data-route="rhome"><span class="ic">📑</span>التقارير</a>
     <a href="#/more" data-route="more"><span class="ic">⋯</span>المزيد</a>
   </nav>
   <nav class="bottomNav hidden" id="navCo">
@@ -542,6 +559,7 @@ const PERM_GROUPS = [
   {title:'📋 الحضور والأسابيع', items:[['attendance_view','عرض الحضور اليومي'],['attendance_edit','تسجيل وتعديل الحضور'],['week_view','عرض كشف الأسبوع'],['week_create','إنشاء أسبوع جديد'],['week_unlock','فتح أسبوع مُثبَّت للتعديل'],['att_lock','قفل الحضور (يقفل فقط — فتح القفل للمدير وحده)'],['att_transfer','نقل عامل مؤقتًا إلى قسم آخر ليوم واحد'],['att_mark_all','زر «تسجيل الكل حاضر»'],['att_voice','تسجيل الحضور بالصوت'],['rot_use','استعمال اقتراح التدوير العادل'],['rot_manage','إدارة قوائم التدوير (إضافة/حذف عمال المجموعة)']]},
   {title:'🚚 قسم السواق (منفصل عن العمال)', items:[['drv_view','عرض قسم السواق وقائمتهم'],['drv_edit','إضافة السواق وتعديلهم وأرشفتهم وحذفهم'],['drv_att','تسجيل حضور السواق'],['drv_lock','إقفال شهر الحضور (الفتح للمدير وحده)'],['drv_send','نسخ/إرسال حضور السواق للواتساب'],['drv_pay','رؤية رواتب السواق'],['drv_pay_edit','السلف والخصومات والمكافآت وحالة الدفع للسواق']]},
   {title:'🚗 مصاريف السيارات (قسم مستقل)', items:[['exp_view','عرض قسم مصاريف السيارات'],['exp_add','إضافة مصروف (وتعديل/حذف ما أضافه قبل تسديده)'],['exp_edit','تعديل/حذف أي مصروف غير مدفوع'],['exp_pay','تسديد المصاريف (اعتبارها مدفوعة) وتعديل المدفوع'],['exp_fine','خصم غرامات المرور من راتب السائق'],['exp_manage','إدارة السيارات والأنواع والقوالب وجدول الصيانة'],['exp_report','الكشوفات والمقارنات']]},
+  {title:'📑 تقارير السواق', items:[['rep_view','عرض لوحة المتابعة'],['rep_enter','إدخال أرقام التقارير (المحاسب)'],['rep_assign','الإسناد للسائق (أمين المخزن)'],['rep_receive','تأكيد استلام التقارير (المحاسب)'],['rep_drivers','إدارة سواق التقارير'],['rep_settings','إعدادات مدد التأخير'],['rep_co0','الوصول لشركة سما الديوانية'],['rep_co1','الوصول لشركة المبروك']]},
   {title:'🏢 صرفيات الشركة', items:[['co_view','عرض صرفيات الشركة'],['co_edit','إضافة وتعديل وحذف الصرفيات']]},
   {title:'💰 الرواتب', items:[['payroll_view','رؤية الرواتب والمبالغ (صفحة الرواتب + أي مبلغ في البرنامج)'],['payroll_edit','تعديل السلف وحالة الدفع'],['week_lock','تثبيت الأسبوع']]},
   {title:'⚙️ أخرى', items:[['reports_view','التقارير'],['search_view','البحث عن عامل'],['audit_view','سجل العمليات (من فعل ماذا ومتى)'],['export','التصدير والطباعة (Excel / PDF)'],['settings_view','الإعدادات (جدول الرواتب، أنواع الحضور، اسم الشركة)'],['backup','النسخ الاحتياطي والاستعادة']]}
@@ -551,7 +569,7 @@ const PERM_PRESETS = {
   viewer:{label:'مشاهدة فقط', perms:['workers_view','attendance_view','week_view']},
   accountant:{label:'محاسب (رواتب + تقارير)', perms:['workers_view','attendance_view','week_view','payroll_view','payroll_edit','week_lock','reports_view','search_view','export']}
 };
-const ROUTE_PERM = {home:null, more:null, workers:'workers_view', attendance:'attendance_view', week:'week_view', payroll:'payroll_view', reports:'reports_view', search:'search_view', audit:'audit_view', dhome:'drv_view', dlist:'drv_view', dattend:'drv_view', dpay:'drv_pay', xhome:'exp_view', xlist:'exp_view', xreport:'exp_report', xmaint:'exp_view', xsetup:'exp_manage', chome:'co_view', xcars:'exp_view'};
+const ROUTE_PERM = {home:null, more:null, workers:'workers_view', attendance:'attendance_view', week:'week_view', payroll:'payroll_view', reports:'reports_view', search:'search_view', audit:'audit_view', dhome:'drv_view', dlist:'drv_view', dattend:'drv_view', dpay:'drv_pay', xhome:'exp_view', xlist:'exp_view', xreport:'exp_report', xmaint:'exp_view', xsetup:'exp_manage', chome:'co_view', xcars:'exp_view', rhome:'rep_view'};
 function isAdmin(){ return !!(ME && ME.role==='admin'); }
 /* صلاحيات الإرسال الجديدة: المستخدم القديم (لم يُحفظ بعد بالنظام الجديد) يرثها من «تسجيل وتعديل الحضور» حتى لا ينكسر عمله */
 const SEND_PERMS = ['att_send','att_copy','att_send_opts','att_send_resend','att_send_past','att_lock','att_transfer','att_mark_all','att_voice','rot_use'];
@@ -575,10 +593,10 @@ function hasWorkerAccess(){ return isAdmin() || ['workers_view','attendance_view
 function hasDriverAccess(){ return can('drv_view'); }
 function hasExpAccess(){ return can('exp_view'); }
 function hasCoAccess(){ return can('co_view'); }
-function availableSections(){ const a = []; if(hasWorkerAccess()) a.push('workers'); if(hasDriverAccess()) a.push('drivers'); if(hasExpAccess()) a.push('exp'); if(hasCoAccess()) a.push('co'); return a; }
-const SECTION_HOME = {workers:'home', drivers:'dhome', exp:'xhome', co:'chome'};
+function availableSections(){ const a = []; if(hasWorkerAccess()) a.push('workers'); if(hasDriverAccess()) a.push('drivers'); if(hasExpAccess()) a.push('exp'); if(hasCoAccess()) a.push('co'); if(hasRepAccess()) a.push('rep'); return a; }
+const SECTION_HOME = {workers:'home', drivers:'dhome', exp:'xhome', co:'chome', rep:'rhome'};
 function firstAllowedRoute(){
-  if(!hasWorkerAccess()){ if(hasDriverAccess()) return 'dhome'; if(hasExpAccess()) return 'xhome'; if(hasCoAccess()) return 'chome'; }
+  if(!hasWorkerAccess()){ if(hasDriverAccess()) return 'dhome'; if(hasExpAccess()) return 'xhome'; if(hasCoAccess()) return 'chome'; if(hasRepAccess()) return 'rhome'; }
   for(const r of ['home','workers','attendance','week','payroll','more']) if(routeAllowed(r)) return r;
   return 'more';
 }
@@ -1793,8 +1811,8 @@ async function drvLoadMonth(ym){
 /* الأقسام الثلاثة: عمال | سواق | مصاريف السيارات (تبويبات أعلى الشاشة) */
 function syncSectionUi(){
   const av = availableSections();
-  ['workers','drivers','exp','co'].forEach(sec=>{
-    const nav = document.getElementById({workers:'navWorkers', drivers:'navDrivers', exp:'navExp', co:'navCo'}[sec]);
+  ['workers','drivers','exp','co','rep'].forEach(sec=>{
+    const nav = document.getElementById({workers:'navWorkers', drivers:'navDrivers', exp:'navExp', co:'navCo', rep:'navRep'}[sec]);
     if(nav) nav.classList.toggle('hidden', APP_SECTION!==sec);
   });
   const tabs = document.getElementById('secTabs');
@@ -2263,6 +2281,10 @@ AUDIT_TYPES.exp_cfg = {ic:'⚙️', label:'إعدادات مصاريف السي�
 AUDIT_TYPES.co_add = {ic:'🏢', label:'إضافة صرفية شركة', grp:'صرفيات الشركة'};
 AUDIT_TYPES.co_edit = {ic:'✏️', label:'تعديل صرفية شركة', grp:'صرفيات الشركة'};
 AUDIT_TYPES.co_del = {ic:'🗑️', label:'حذف صرفية شركة', grp:'صرفيات الشركة'};
+AUDIT_TYPES.rep_in = {ic:'📥', label:'إدخال تقارير سواق', grp:'تقارير السواق'};
+AUDIT_TYPES.rep_assign = {ic:'🚚', label:'إسناد تقارير لسائق', grp:'تقارير السواق'};
+AUDIT_TYPES.rep_recv = {ic:'✅', label:'استلام تقارير سواق', grp:'تقارير السواق'};
+AUDIT_TYPES.rep_cfg = {ic:'⚙️', label:'إعدادات تقارير السواق', grp:'تقارير السواق'};
 AUDIT_TYPES.exp_maint = {ic:'🔧', label:'صيانة دورية', grp:'مصاريف السيارات'};
 AUDIT_TYPES.exp_fine = {ic:'🚔', label:'غرامة مرور (خصم من الراتب)', grp:'مصاريف السيارات'};
 const EXP_COLORS = ['#2E8C75','#E0A12B','#4F7CE0','#C95A8A','#8A6AE0','#D0603A','#3AA9C9','#7C8B3A'];
@@ -2938,26 +2960,27 @@ function render(){
   const hash = location.hash.replace('#/','') || 'home';
   const route = hash.split('?')[0];
   if(!ME) return;
-  if(route==='home' && !hasWorkerAccess() && (hasDriverAccess() || hasExpAccess() || hasCoAccess())){ location.hash = '#/' + (hasDriverAccess() ? 'dhome' : (hasExpAccess() ? 'xhome' : 'chome')); return; }
+  if(route==='home' && !hasWorkerAccess() && (hasDriverAccess() || hasExpAccess() || hasCoAccess() || hasRepAccess())){ location.hash = '#/' + (hasDriverAccess() ? 'dhome' : (hasExpAccess() ? 'xhome' : (hasCoAccess() ? 'chome' : 'rhome'))); return; }
   if(!routeAllowed(route)){
     if(route!==firstAllowedRoute()){ location.hash = '#/' + firstAllowedRoute(); return; }
   }
   if(['dhome','dlist','dattend','dpay'].includes(route)) APP_SECTION = 'drivers';
   else if(['xhome','xlist','xreport','xmaint','xsetup','xcars'].includes(route)) APP_SECTION = 'exp';
   else if(route==='chome') APP_SECTION = 'co';
+  else if(route==='rhome') APP_SECTION = 'rep';
   else if(['home','workers','attendance','week','payroll','reports','search','audit'].includes(route)) APP_SECTION = 'workers';
   syncSectionUi();
   document.querySelectorAll('.bottomNav a').forEach(a=>{
     a.classList.toggle('active', a.dataset.route === route || (a.dataset.route==='more' && ['reports','search','settings','audit','appearance','xsetup'].includes(route)));
   });
-  const titles = {xcars:'بطاقات السيارات', chome:'صرفيات الشركة', xhome:'لوحة مصاريف السيارات', xlist:'مصاريف السيارات', xreport:'كشوفات ومقارنات', xmaint:'صيانة السيارات', xsetup:'إعدادات المصاريف', dhome:'لوحة السواق', dlist:'السواق', dattend:'حضور السواق', dpay:'رواتب السواق', home:'الرئيسية', workers:'العمال', attendance:'الحضور اليومي', week:'كشف الأسبوع', payroll:'الرواتب', reports:'التقارير', search:'البحث', settings:'الإعدادات', more:'المزيد', audit:'سجل العمليات', appearance:'المظهر'};
+  const titles = {rhome:'تقارير السواق', xcars:'بطاقات السيارات', chome:'صرفيات الشركة', xhome:'لوحة مصاريف السيارات', xlist:'مصاريف السيارات', xreport:'كشوفات ومقارنات', xmaint:'صيانة السيارات', xsetup:'إعدادات المصاريف', dhome:'لوحة السواق', dlist:'السواق', dattend:'حضور السواق', dpay:'رواتب السواق', home:'الرئيسية', workers:'العمال', attendance:'الحضور اليومي', week:'كشف الأسبوع', payroll:'الرواتب', reports:'التقارير', search:'البحث', settings:'الإعدادات', more:'المزيد', audit:'سجل العمليات', appearance:'المظهر'};
   document.getElementById('pageTitle').textContent = titles[route] || 'دفتر الحضور والرواتب';
   const app = document.getElementById('app');
   const renderers = {
     home:renderHome, workers:renderWorkers, attendance:renderAttendance, week:renderWeek,
     payroll:renderPayroll, reports:renderReports, search:renderSearch, settings:renderSettings, more:renderMore, audit:renderAudit, appearance:renderAppearance,
     dhome:renderDrvHome, dlist:renderDrvList, dattend:renderDrvAttend, dpay:renderDrvPay,
-    xhome:renderExpHome, xlist:renderExpList, xreport:renderExpReport, xmaint:renderExpMaint, xsetup:renderExpSetup, chome:renderCoExp, xcars:renderExpCars
+    xhome:renderExpHome, xlist:renderExpList, xreport:renderExpReport, xmaint:renderExpMaint, xsetup:renderExpSetup, chome:renderCoExp, xcars:renderExpCars, rhome:renderRep
   };
   (renderers[route] || renderHome)(app);
   refreshTamperBanner();
@@ -5436,6 +5459,194 @@ function expCarCard(c, all, ym, canOdo){
     <div class="grid2" style="margin-top:10px;">${canOdo?`<button class="btn btn-outline" onclick="openOdoModal('${c.id}')">📟 تحديث العدّاد</button>`:'<span></span>'}${can('exp_add')?`<button class="btn btn-primary" onclick="openExpModal(null,{carId:'${c.id}'})">➕ مصروف</button>`:'<span></span>'}</div></div>`;
 }
 
+
+/* ===================== متابعة تقارير السواق (محاسب ← أمين مخزن ← سائق ← محاسب) ===================== */
+const RP_TABS = [['dash','لوحة المتابعة','rep_view'],['enter','إدخال الأرقام','rep_enter'],['assign','الإسناد للسائق','rep_assign'],['receive','الاستلام','rep_receive'],['drivers','السواق','rep_drivers'],['settings','الإعدادات','rep_settings']];
+let REP = {co:null, tab:'dash', sel:new Set(), msg:'', cfg:null, open:{}, done:{}, drv:''};
+const RP_D = 864e5;
+function hasRepAccess(){ return can('rep_view') && (can('rep_co0') || can('rep_co1')); }
+function rpCos(){ return [0,1].filter(i=>can('rep_co'+i)); }
+function rpDefCfg(){ return {cos:['سما الديوانية','المبروك'], dr:[], set:[{store:1,drv:3},{store:1,drv:3}]}; }
+function rpName(){ return (REP.cfg && REP.cfg.cos[REP.co]) || ''; }
+function rpSet(){ return ((REP.cfg && REP.cfg.set) || [])[REP.co] || {store:1, drv:3}; }
+function rpDrv(id){ return ((REP.cfg && REP.cfg.dr) || []).find(d=>d.id==id) || {name:'—'}; }
+function rpDays(r){ return rpDrv(r.dr).days || rpSet().drv; }
+function rpLateS(r){ return r.st==='i' && Date.now()-r.dIn > rpSet().store*RP_D; }
+function rpLateD(r){ return r.st==='w' && Date.now()-r.dAs > rpDays(r)*RP_D; }
+function rpAge(t){ return Math.floor((Date.now()-t)/RP_D); }
+function rpSort(a,b){ return ((+a.n)-(+b.n)) || (a.n<b.n?-1:1); }
+function rpParse(str){
+  const o = [];
+  String(arDigits(str)).split(/[,\s،؛;]+/).forEach(t=>{
+    if(!t) return;
+    const m = t.match(/^(\d+)[-–](\d+)$/);
+    if(m){ let a = +m[1], b = +m[2]; if(b-a>2000 || b<a) return; for(; a<=b; a++) o.push(String(a)); }
+    else if(/^\d+$/.test(t)) o.push(t);
+  });
+  return [...new Set(o)];
+}
+async function rpLoad(){
+  REP.cfg = Object.assign(rpDefCfg(), (await sGet('repcfg:main', null)) || {});
+  REP.cfg.dr = REP.cfg.dr || []; REP.cfg.set = REP.cfg.set || rpDefCfg().set;
+  const co = REP.co, ym = ymNow(), pym = ymAdd(ym,-1);
+  const clean = o => { const r = {}; Object.keys(o||{}).forEach(k=>{ if(o[k] && o[k].n) r[k] = o[k]; }); return r; };
+  REP.open = clean(await sGet('repopen:'+co, {}));
+  REP.done = Object.assign({}, clean(await sGet('repdone:'+co+':'+pym, {})), clean(await sGet('repdone:'+co+':'+ym, {})));
+}
+function rpSaveCfg(){ return sSet('repcfg:main', REP.cfg); }
+async function renderRep(app){
+  if(!need('rep_view')) return;
+  const cos = rpCos();
+  if(!cos.length){ app.innerHTML = '<div class="card"><p class="muted">ليس لديك صلاحية على أي شركة. اطلب من المدير تفعيل صلاحية الشركة لحسابك.</p></div>'; return; }
+  if(REP.co===null || !cos.includes(REP.co)) REP.co = cos[0];
+  app.innerHTML = '<div id="rpRoot"><div class="card"><p class="muted">جارٍ التحميل…</p></div></div>';
+  await rpLoad(); rpDraw();
+}
+async function rpRefresh(){ await rpLoad(); rpDraw(); }
+function rpGo(t){ REP.tab = t; REP.msg = ''; REP.sel.clear(); rpRefresh(); }
+function rpSetCo(i){ REP.co = i; REP.sel.clear(); REP.msg = ''; rpRefresh(); }
+function rpDraw(){
+  const root = document.getElementById('rpRoot'); if(!root) return;
+  const cos = rpCos(), tabs = RP_TABS.filter(t=>can(t[2]));
+  if(!tabs.find(t=>t[0]===REP.tab)) REP.tab = tabs[0][0];
+  root.innerHTML = `<div class="card" style="padding:10px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;"><b>📑 تقارير السواق</b>
+        ${cos.length>1 ? `<select onchange="rpSetCo(+this.value)" style="width:auto;">${cos.map(i=>`<option value="${i}" ${i===REP.co?'selected':''}>${esc(REP.cfg.cos[i]||'')}</option>`).join('')}</select>` : `<span class="muted"><b>${esc(rpName())}</b></span>`}</div>
+      <div class="rp-nav">${tabs.map(t=>`<button class="btn btn-sm ${t[0]===REP.tab?'btn-primary':'btn-outline'}" style="width:auto;white-space:nowrap;" onclick="rpGo('${t[0]}')">${t[1]}</button>`).join('')}</div></div>
+    ${REP.msg ? `<div class="banner warn" style="white-space:pre-line;margin-bottom:10px;">${esc(REP.msg)}</div>` : ''}
+    ${RPV[REP.tab]()}`;
+  if(REP.tab==='enter'){ rpBxAdd(10); const f = document.querySelector('.rp-bx'); if(f) f.focus(); }
+}
+const RPV = {
+  dash(){
+    const open = Object.values(REP.open), I = open.filter(r=>r.st==='i'), W = open.filter(r=>r.st==='w'), ym = ymNow();
+    const R = Object.values(REP.done).filter(r=>r.dRc && localDateStr(new Date(r.dRc)).slice(0,7)===ym);
+    const ls = I.filter(rpLateS).sort(rpSort), ld = W.filter(rpLateD).sort(rpSort), by = {};
+    ld.forEach(x=>{ (by[x.dr] = by[x.dr]||[]).push(x); });
+    return `<div class="rp-g"><div class="rp-k a"><b>${I.length}</b>صادر (عند المخزن)</div><div class="rp-k"><b>${W.length}</b>بحوزة السائق</div><div class="rp-k s"><b>${R.length}</b>استُلم هذا الشهر</div></div>
+    <div class="card"><div class="cardHead"><h2>🔴 متأخر عند أمين المخزن (${ls.length})</h2></div><p class="muted" style="font-size:13px;">صادر بدون سائق أكثر من ${rpSet().store} يوم</p><div>${ls.map(x=>`<span class="rp-ch late">${esc(x.n)} · ${rpAge(x.dIn)}ي</span>`).join('') || '<p class="muted">لا يوجد</p>'}</div></div>
+    <div class="card"><div class="cardHead"><h2>🔴 متأخر عند السائق (${ld.length})</h2></div>${Object.keys(by).map(d=>`<div style="margin:8px 0;"><b>${esc(rpDrv(d).name)}</b> <span class="muted" style="font-size:12.5px;">(المدة ${rpDays(by[d][0])} أيام)</span><br>${by[d].map(x=>`<span class="rp-ch late">${esc(x.n)} · ${rpAge(x.dAs)}ي</span>`).join('')}</div>`).join('') || '<p class="muted">لا يوجد</p>'}</div>`;
+  },
+  enter(){
+    return `<div class="card"><div class="cardHead"><h2>إدخال أرقام التقارير — ${esc(rpName())}</h2></div>
+      <p class="muted" style="font-size:13px;margin-bottom:8px;">اكتب رقم تقرير في كل خانة، وزر Enter ينقلك للخانة التالية. يمكن كتابة مدى مثل 1005-1010.</p>
+      <div id="rpBxs" class="rp-bxg"></div>
+      <div class="grid2" style="margin-top:10px;"><button class="btn btn-outline" onclick="rpBxAdd(10)">+ 10 خانات</button><button class="btn btn-primary" onclick="rpDoEnter()">إدخال التقارير</button></div></div>`;
+  },
+  assign(){
+    const I = Object.values(REP.open).filter(r=>r.st==='i').sort(rpSort), ds = (REP.cfg.dr||[]).filter(d=>d.co===REP.co);
+    if(!REP.drv || !ds.some(d=>d.id===REP.drv)) REP.drv = ds[0] ? ds[0].id : '';
+    return `<div class="card"><div class="cardHead"><h2>التقارير الصادرة (${I.length})</h2></div>
+      <p class="muted" style="font-size:13px;margin-bottom:6px;">اضغط الأرقام لتحديدها، الأحمر متأخر.</p>
+      <div>${I.map(x=>`<span class="rp-ch ${rpLateS(x)?'late':''} ${REP.sel.has(x.n)?'sel':''}" onclick="rpTgl('${x.n}')">${esc(x.n)}</span>`).join('') || '<p class="muted">لا توجد تقارير صادرة</p>'}</div>
+      <div class="grid2" style="margin-top:10px;"><button class="btn btn-outline" onclick="rpSelAll()">تحديد الكل</button>
+        <select onchange="REP.drv=this.value">${ds.map(d=>`<option value="${d.id}" ${d.id===REP.drv?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+      <button class="btn btn-primary" style="margin-top:8px;" onclick="rpDoAssign()" ${ds.length?'':'disabled'}>إسناد (${REP.sel.size})</button>
+      ${ds.length?'':'<p class="muted" style="font-size:12.5px;margin-top:6px;">لا يوجد سواق لهذه الشركة بعد. اطلب من المدير إضافتهم من تبويب «السواق».</p>'}</div>`;
+  },
+  receive(){
+    const W = Object.values(REP.open).filter(r=>r.st==='w'), ds = (REP.cfg.dr||[]).filter(d=>d.co===REP.co && W.some(x=>x.dr===d.id));
+    return `<div class="card"><div class="cardHead"><h2>استلام التقارير</h2></div>
+      <p class="muted" style="font-size:13px;margin-bottom:6px;">اكتب الأرقام أو اضغط الأرقام أدناه (ويمكن كتابة مدى 1005-1010):</p>
+      <textarea id="rpT" rows="3" placeholder="مثال: 1005, 1010-1015" style="width:100%;"></textarea>
+      <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px;cursor:pointer;"><input type="checkbox" id="rpF" style="width:18px;height:18px;flex:none;"> السماح باستلام تقرير غير مسند</label>
+      <button class="btn btn-primary" onclick="rpDoRcv()">تأكيد الاستلام</button></div>
+    <div class="card"><div class="cardHead"><h2>غير المرجعة عند السواق (${W.length})</h2></div>${ds.map(d=>{ const l = W.filter(x=>x.dr===d.id).sort(rpSort); return `<div style="margin:8px 0;"><b>${esc(d.name)}</b> <span class="muted" style="font-size:12.5px;">${l.length} تقرير</span> <button class="btn btn-outline btn-sm" style="width:auto;" onclick="rpAddAll('${d.id}')">إضافة الكل</button><br>${l.map(x=>`<span class="rp-ch ${rpLateD(x)?'late':''}" onclick="rpAdd('${x.n}')">${esc(x.n)}</span>`).join('')}</div>`; }).join('') || '<p class="muted">كل التقارير مرجعة ✅</p>'}</div>`;
+  },
+  drivers(){
+    const ds = (REP.cfg.dr||[]).filter(d=>d.co===REP.co), all = Object.values(REP.open), rec = Object.values(REP.done), ym = ymNow();
+    const pool = DRIVERS.filter(d=>d.status!=='archived' && !(REP.cfg.dr||[]).some(x=>x.co===REP.co && x.name===d.name));
+    return `<div class="card"><div class="cardHead"><h2>السواق — ${esc(rpName())}</h2></div>
+      ${ds.map(x=>{ const w = all.filter(r=>r.dr===x.id), back = rec.filter(r=>r.dr===x.id && r.dRc && localDateStr(new Date(r.dRc)).slice(0,7)===ym).length;
+        return `<div style="padding:8px 0;border-bottom:1px solid var(--border);"><b>${esc(x.name)}</b><div class="muted" style="font-size:12.5px;margin:3px 0;">بحوزته ${w.length} · متأخر ${w.filter(rpLateD).length} · أرجع هذا الشهر ${back}</div>
+        <label style="font-size:13px;">مدة خاصة (أيام) <input type="number" min="1" style="width:70px;" value="${x.days||''}" placeholder="${rpSet().drv}" onchange="rpDrvDays('${x.id}',this.value)"></label></div>`; }).join('') || '<p class="muted">لا يوجد سواق بعد.</p>'}
+      <div class="grid2" style="margin-top:10px;"><input id="rpNd" placeholder="اسم سائق جديد"><button class="btn btn-primary" onclick="rpAddDr()">إضافة</button></div>
+      ${pool.length ? `<div class="grid2" style="margin-top:8px;"><select id="rpPool">${pool.map(d=>`<option value="${esc(d.name)}">${esc(d.name)}</option>`).join('')}</select><button class="btn btn-outline" onclick="rpAddDr(document.getElementById('rpPool').value)">إضافة من قائمة السواق</button></div>` : ''}</div>`;
+  },
+  settings(){
+    const st = rpSet();
+    return `<div class="card"><div class="cardHead"><h2>مدد التأخير — ${esc(rpName())}</h2></div>
+      <div class="grid2"><div class="field"><label>عند أمين المخزن (أيام)</label><input type="number" min="1" value="${st.store}" onchange="rpSetDays('store',this.value)"></div>
+      <div class="field"><label>عند السائق (أيام)</label><input type="number" min="1" value="${st.drv}" onchange="rpSetDays('drv',this.value)"></div></div></div>
+    <div class="card"><div class="cardHead"><h2>أسماء الشركات</h2></div>${[0,1].map(i=>`<div class="field"><label>الشركة ${i+1}</label><input value="${esc(REP.cfg.cos[i]||'')}" onchange="rpCoName(${i},this.value)"></div>`).join('')}
+      <p class="muted" style="font-size:12.5px;">صلاحيات المستخدمين على كل شركة وعلى كل تبويب تُمنح من «المستخدمون والصلاحيات» في البرنامج.</p></div>`;
+  }
+};
+function rpBxAdd(n){
+  const c = document.getElementById('rpBxs'); if(!c) return;
+  for(let i=0;i<n;i++){
+    const e = document.createElement('input'); e.className = 'rp-bx'; e.inputMode = 'numeric'; e.placeholder = 'رقم';
+    e.onkeydown = k=>{ if(k.key==='Enter'){ k.preventDefault(); if(!e.nextElementSibling) rpBxAdd(1); e.nextElementSibling.focus(); } };
+    c.appendChild(e);
+  }
+}
+function rpTgl(n){ REP.sel.has(n) ? REP.sel.delete(n) : REP.sel.add(n); rpDraw(); }
+function rpSelAll(){ REP.sel = new Set(Object.values(REP.open).filter(r=>r.st==='i').map(r=>r.n)); rpDraw(); }
+function rpAdd(n){ const t = document.getElementById('rpT'); if(t) t.value += (t.value ? ', ' : '') + n; }
+function rpAddAll(did){ const t = document.getElementById('rpT'); if(t) t.value = Object.values(REP.open).filter(x=>x.st==='w' && x.dr===did).sort(rpSort).map(x=>x.n).join(', '); }
+const rpShort = a => a.length>40 ? a.slice(0,40).join('، ')+' … (+'+(a.length-40)+')' : a.join('، ');
+async function rpDoEnter(){
+  if(!need('rep_enter')) return;
+  const l = [...new Set([...document.querySelectorAll('.rp-bx')].flatMap(e=>rpParse(e.value)))];
+  if(!l.length){ REP.msg = 'اكتب رقم تقرير واحدًا على الأقل'; return rpDraw(); }
+  const patch = {}, dup = [];
+  l.forEach(n=>{ if(REP.open[n] || REP.done[n]) dup.push(n); else patch[n] = {n, st:'i', dIn:Date.now(), dAs:0, dRc:0, dr:null, by: ME.name||ME.username}; });
+  const ok = Object.keys(patch).length;
+  if(ok){ await sMerge('repopen:'+REP.co, patch); logAudit('rep_in', `إدخال ${ok} تقرير — ${rpName()}`, [rpShort(Object.keys(patch))]); }
+  REP.msg = `تم إدخال ${ok} تقرير.` + (dup.length ? `\nمكرر ولم يُدخل: ${dup.join(', ')}` : '');
+  await rpLoad(); rpDraw();
+}
+async function rpDoAssign(){
+  if(!need('rep_assign')) return;
+  if(!REP.sel.size){ REP.msg = 'حدد تقارير أولًا'; return rpDraw(); }
+  const did = REP.drv; if(!did){ REP.msg = 'اختر سائقًا'; return rpDraw(); }
+  const patch = {}; let n = 0;
+  REP.sel.forEach(k=>{ const x = REP.open[k]; if(x && x.st==='i'){ patch[k] = Object.assign({}, x, {st:'w', dr:did, dAs:Date.now()}); n++; } });
+  if(n){ await sMerge('repopen:'+REP.co, patch); logAudit('rep_assign', `إسناد ${n} تقرير إلى ${rpDrv(did).name} — ${rpName()}`, [rpShort(Object.keys(patch))]); }
+  REP.msg = `تم إسناد ${n} تقرير إلى ${rpDrv(did).name}`; REP.sel.clear();
+  await rpLoad(); rpDraw();
+}
+async function rpDoRcv(){
+  if(!need('rep_receive')) return;
+  const l = rpParse(document.getElementById('rpT').value), f = document.getElementById('rpF').checked;
+  if(!l.length){ REP.msg = 'اكتب رقم تقرير واحدًا على الأقل'; return rpDraw(); }
+  const nf = [], un = [], okList = [], doneP = {}, openP = {}, ym = ymNow();
+  l.forEach(n=>{
+    const x = REP.open[n];
+    if(!x) nf.push(REP.done[n] ? n+' (مستلم سابقًا)' : n);
+    else if(x.st==='i' && !f) un.push(n);
+    else { doneP[n] = Object.assign({}, x, {st:'r', dRc:Date.now(), rcBy: ME.name||ME.username}); openP[n] = null; okList.push(n); }
+  });
+  if(okList.length){
+    await sMerge('repdone:'+REP.co+':'+ym, doneP); await sMerge('repopen:'+REP.co, openP);
+    logAudit('rep_recv', `استلام ${okList.length} تقرير — ${rpName()}`, [rpShort(okList)]);
+  }
+  REP.msg = `تم استلام ${okList.length} تقرير.` + (nf.length ? `\nغير موجود: ${nf.join(', ')}` : '') + (un.length ? `\nغير مسند لسائق (فعّل الخيار للسماح): ${un.join(', ')}` : '');
+  await rpLoad(); rpDraw();
+}
+async function rpAddDr(name){
+  if(!need('rep_drivers')) return;
+  const n = String(name || (document.getElementById('rpNd')||{}).value || '').trim(); if(!n) return;
+  REP.cfg.dr.push({id:uid('r'), co:REP.co, name:n, days:null}); await rpSaveCfg();
+  logAudit('rep_cfg', `إضافة سائق «${n}» لتقارير ${rpName()}`); rpDraw();
+}
+async function rpDrvDays(id, v){
+  if(!need('rep_drivers')) return;
+  const d = REP.cfg.dr.find(x=>x.id===id); if(!d) return;
+  d.days = Math.max(1, Math.round(+v)) || null; await rpSaveCfg();
+  logAudit('rep_cfg', `مدة خاصة للسائق «${d.name}»: ${d.days||'الافتراضية'}`); rpDraw();
+}
+async function rpSetDays(k, v){
+  if(!need('rep_settings')) return;
+  REP.cfg.set[REP.co][k] = Math.max(1, Math.round(+v)||1); await rpSaveCfg();
+  logAudit('rep_cfg', `مدة التأخير (${k==='store'?'أمين المخزن':'السائق'}) — ${rpName()}: ${REP.cfg.set[REP.co][k]} يوم`); rpDraw();
+}
+async function rpCoName(i, v){
+  if(!need('rep_settings')) return;
+  const n = String(v||'').trim(); if(!n) return rpDraw();
+  REP.cfg.cos[i] = n; await rpSaveCfg(); logAudit('rep_cfg', `تغيير اسم الشركة ${i+1} إلى «${n}»`); rpDraw();
+}
+
 /* ===================== SEARCH ===================== */
 let searchQ='';
 function renderSearch(app){
@@ -5857,7 +6068,7 @@ async function backupData(){
   logAudit('backup', 'تنزيل نسخة احتياطية كاملة كملف', [`عدد المفاتيح: ${Object.keys(dump).length}`]);
 }
 const KNOWN_KEYS = ['workers','weeks','statusTypes','salaryTable','companyName','users','auth','attLock','backupCfg','waMarks','waMsg','autoCfg','voiceDict','voiceCfg','rotation','drivers','drvCfg','vehicles','expCfg'];
-const KNOWN_PREFIXES = ['attendance:','attmeta:','payroll:','attlock:','attsent:','attalert:','xfer:','uipref:','dmatt:','dpay:','dmonth:','exp:','coexp:','coalert:','dsent:','dmeta:'];
+const KNOWN_PREFIXES = ['attendance:','attmeta:','payroll:','attlock:','attsent:','attalert:','xfer:','uipref:','dmatt:','dpay:','dmonth:','exp:','coexp:','coalert:','dsent:','dmeta:','repcfg:','repopen:','repdone:'];
 function isKnownKey(k){ return KNOWN_KEYS.includes(k) || KNOWN_PREFIXES.some(p=>k.indexOf(p)===0); }
 function normalizeDump(raw){
   let d = raw;
