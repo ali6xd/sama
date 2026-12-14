@@ -5462,7 +5462,7 @@ function expCarCard(c, all, ym, canOdo){
 
 /* ===================== متابعة تقارير السواق (محاسب ← أمين مخزن ← سائق ← محاسب) ===================== */
 const RP_TABS = [['dash','لوحة المتابعة','rep_view'],['enter','إدخال الأرقام','rep_enter'],['assign','الإسناد للسائق','rep_assign'],['receive','الاستلام','rep_receive'],['drivers','السواق','rep_drivers'],['settings','الإعدادات','rep_settings']];
-let REP = {co:null, tab:'dash', sel:new Set(), msg:'', cfg:null, open:{}, done:{}, drv:''};
+let REP = {co:null, tab:'dash', sel:new Set(), msg:'', cfg:null, open:{}, done:{}};
 const RP_D = 864e5;
 function hasRepAccess(){ return can('rep_view') && (can('rep_co0') || can('rep_co1')); }
 function rpCos(){ return [0,1].filter(i=>can('rep_co'+i)); }
@@ -5535,30 +5535,40 @@ const RPV = {
   },
   assign(){
     const I = Object.values(REP.open).filter(r=>r.st==='i').sort(rpSort), ds = (REP.cfg.dr||[]).filter(d=>d.co===REP.co);
-    if(!REP.drv || !ds.some(d=>d.id===REP.drv)) REP.drv = ds[0] ? ds[0].id : '';
-    return `<div class="card"><div class="cardHead"><h2>التقارير الصادرة (${I.length})</h2></div>
-      <p class="muted" style="font-size:13px;margin-bottom:6px;">اضغط الأرقام لتحديدها، الأحمر متأخر.</p>
-      <div>${I.map(x=>`<span class="rp-ch ${rpLateS(x)?'late':''} ${REP.sel.has(x.n)?'sel':''}" onclick="rpTgl('${x.n}')">${esc(x.n)}</span>`).join('') || '<p class="muted">لا توجد تقارير صادرة</p>'}</div>
-      <div class="grid2" style="margin-top:10px;"><button class="btn btn-outline" onclick="rpSelAll()">تحديد الكل</button>
-        <select onchange="REP.drv=this.value">${ds.map(d=>`<option value="${d.id}" ${d.id===REP.drv?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
-      <button class="btn btn-primary" style="margin-top:8px;" onclick="rpDoAssign()" ${ds.length?'':'disabled'}>إسناد (${REP.sel.size})</button>
-      ${ds.length?'':'<p class="muted" style="font-size:12.5px;margin-top:6px;">لا يوجد سواق لهذه الشركة بعد. اطلب من المدير إضافتهم من تبويب «السواق».</p>'}</div>`;
+    const opts = '<option value="">— اختر —</option>' + ds.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');
+    if(!I.length) return '<div class="card"><div class="cardHead"><h2>إسناد التقارير</h2></div><p class="muted">لا توجد تقارير صادرة بانتظار الإسناد.</p></div>';
+    return `<div class="card"><div class="cardHead"><h2>إسناد التقارير (${I.length})</h2></div>
+      <p class="muted" style="font-size:13px;margin-bottom:8px;">اختر السائق لكل تقرير واكتب عدد الفواتير والمنطقة والملاحظات. التقرير الذي لا تختار له سائقًا يبقى عند المخزن. الأحمر متأخر.</p>
+      ${ds.length ? `<div class="field"><label>سائق لكل الصفوف (اختياري)</label><select onchange="rpFillAll(this.value)">${opts}</select></div>` : '<div class="banner warn" style="font-size:13px;margin-bottom:8px;">لا يوجد سواق لهذه الشركة بعد. اطلب من المدير إضافتهم من تبويب «السواق».</div>'}
+      <div style="overflow-x:auto;"><table class="previewTable" id="rpAsTbl" style="min-width:580px;"><thead><tr><th>التقرير</th><th>السائق</th><th>عدد الفواتير</th><th>المنطقة</th><th>ملاحظات</th></tr></thead><tbody>
+      ${I.map(x=>`<tr class="${rpLateS(x)?'flagRow':''}" data-n="${esc(x.n)}"><td><b>${esc(x.n)}</b>${rpLateS(x)?` <small>${rpAge(x.dIn)}ي</small>`:''}</td>
+        <td><select class="rp-as-d" style="min-width:120px;">${opts}</select></td>
+        <td><input class="rp-as-c" type="number" inputmode="numeric" min="0" placeholder="0" style="width:68px;text-align:center;"></td>
+        <td><input class="rp-as-a" type="text" placeholder="المنطقة" style="width:120px;"></td>
+        <td><input class="rp-as-n" type="text" placeholder="ملاحظة" style="width:160px;"></td></tr>`).join('')}
+      </tbody></table></div>
+      <button class="btn btn-primary" style="margin-top:10px;" onclick="rpDoAssign()" ${ds.length?'':'disabled'}>💾 حفظ الإسناد</button></div>`;
   },
   receive(){
     const W = Object.values(REP.open).filter(r=>r.st==='w'), ds = (REP.cfg.dr||[]).filter(d=>d.co===REP.co && W.some(x=>x.dr===d.id));
     return `<div class="card"><div class="cardHead"><h2>استلام التقارير</h2></div>
-      <p class="muted" style="font-size:13px;margin-bottom:6px;">اكتب الأرقام أو اضغط الأرقام أدناه (ويمكن كتابة مدى 1005-1010):</p>
-      <textarea id="rpT" rows="3" placeholder="مثال: 1005, 1010-1015" style="width:100%;"></textarea>
+      <p class="muted" style="font-size:13px;margin-bottom:6px;">اكتب الأرقام أو اضغط الأرقام أدناه (ويمكن كتابة مدى 1005-1010). تظهر تفاصيل كل تقرير قبل التأكيد:</p>
+      <textarea id="rpT" rows="3" placeholder="مثال: 1005, 1010-1015" style="width:100%;" oninput="rpRcvPreview()"></textarea>
+      <div id="rpPrev" style="margin-top:8px;"></div>
       <label style="display:flex;align-items:center;gap:8px;margin:8px 0;font-size:14px;cursor:pointer;"><input type="checkbox" id="rpF" style="width:18px;height:18px;flex:none;"> السماح باستلام تقرير غير مسند</label>
       <button class="btn btn-primary" onclick="rpDoRcv()">تأكيد الاستلام</button></div>
-    <div class="card"><div class="cardHead"><h2>غير المرجعة عند السواق (${W.length})</h2></div>${ds.map(d=>{ const l = W.filter(x=>x.dr===d.id).sort(rpSort); return `<div style="margin:8px 0;"><b>${esc(d.name)}</b> <span class="muted" style="font-size:12.5px;">${l.length} تقرير</span> <button class="btn btn-outline btn-sm" style="width:auto;" onclick="rpAddAll('${d.id}')">إضافة الكل</button><br>${l.map(x=>`<span class="rp-ch ${rpLateD(x)?'late':''}" onclick="rpAdd('${x.n}')">${esc(x.n)}</span>`).join('')}</div>`; }).join('') || '<p class="muted">كل التقارير مرجعة ✅</p>'}</div>`;
+    <div class="card"><div class="cardHead"><h2>غير المرجعة عند السواق (${W.length})</h2></div>${ds.map(d=>{
+      const l = W.filter(x=>x.dr===d.id).sort(rpSort), inv = l.reduce((a,x)=>a+(+x.inv||0),0);
+      return `<div style="margin:10px 0;"><b>${esc(d.name)}</b> <span class="muted" style="font-size:12.5px;">${l.length} تقرير${inv?' • '+inv+' فاتورة':''}</span> <button class="btn btn-outline btn-sm" style="width:auto;" onclick="rpAddAll('${d.id}')">إضافة الكل</button>
+        ${l.map(x=>`<div style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid var(--border);"><span class="rp-ch ${rpLateD(x)?'late':''}" style="margin:0;flex:none;" onclick="rpAdd('${x.n}')">${esc(x.n)}</span>
+          <span style="font-size:13px;">${rpDetail(x)}</span></div>`).join('')}</div>`; }).join('') || '<p class="muted">كل التقارير مرجعة ✅</p>'}</div>`;
   },
   drivers(){
     const ds = (REP.cfg.dr||[]).filter(d=>d.co===REP.co), all = Object.values(REP.open), rec = Object.values(REP.done), ym = ymNow();
     const pool = DRIVERS.filter(d=>d.status!=='archived' && !(REP.cfg.dr||[]).some(x=>x.co===REP.co && x.name===d.name));
     return `<div class="card"><div class="cardHead"><h2>السواق — ${esc(rpName())}</h2></div>
       ${ds.map(x=>{ const w = all.filter(r=>r.dr===x.id), back = rec.filter(r=>r.dr===x.id && r.dRc && localDateStr(new Date(r.dRc)).slice(0,7)===ym).length;
-        return `<div style="padding:8px 0;border-bottom:1px solid var(--border);"><b>${esc(x.name)}</b><div class="muted" style="font-size:12.5px;margin:3px 0;">بحوزته ${w.length} · متأخر ${w.filter(rpLateD).length} · أرجع هذا الشهر ${back}</div>
+        return `<div style="padding:8px 0;border-bottom:1px solid var(--border);"><b>${esc(x.name)}</b><div class="muted" style="font-size:12.5px;margin:3px 0;">بحوزته ${w.length} تقرير${w.reduce((a,r)=>a+(+r.inv||0),0)?' ('+w.reduce((a,r)=>a+(+r.inv||0),0)+' فاتورة)':''} · متأخر ${w.filter(rpLateD).length} · أرجع هذا الشهر ${back}</div>
         <label style="font-size:13px;">مدة خاصة (أيام) <input type="number" min="1" style="width:70px;" value="${x.days||''}" placeholder="${rpSet().drv}" onchange="rpDrvDays('${x.id}',this.value)"></label></div>`; }).join('') || '<p class="muted">لا يوجد سواق بعد.</p>'}
       <div class="grid2" style="margin-top:10px;"><input id="rpNd" placeholder="اسم سائق جديد"><button class="btn btn-primary" onclick="rpAddDr()">إضافة</button></div>
       ${pool.length ? `<div class="grid2" style="margin-top:8px;"><select id="rpPool">${pool.map(d=>`<option value="${esc(d.name)}">${esc(d.name)}</option>`).join('')}</select><button class="btn btn-outline" onclick="rpAddDr(document.getElementById('rpPool').value)">إضافة من قائمة السواق</button></div>` : ''}</div>`;
@@ -5580,10 +5590,24 @@ function rpBxAdd(n){
     c.appendChild(e);
   }
 }
-function rpTgl(n){ REP.sel.has(n) ? REP.sel.delete(n) : REP.sel.add(n); rpDraw(); }
-function rpSelAll(){ REP.sel = new Set(Object.values(REP.open).filter(r=>r.st==='i').map(r=>r.n)); rpDraw(); }
-function rpAdd(n){ const t = document.getElementById('rpT'); if(t) t.value += (t.value ? ', ' : '') + n; }
-function rpAddAll(did){ const t = document.getElementById('rpT'); if(t) t.value = Object.values(REP.open).filter(x=>x.st==='w' && x.dr===did).sort(rpSort).map(x=>x.n).join(', '); }
+function rpDetail(x){
+  const p = [];
+  p.push('🧾 '+(+x.inv>0 ? x.inv+' فاتورة' : '— فواتير'));
+  p.push('📍 '+(x.area ? esc(x.area) : '— المنطقة'));
+  return p.join(' &nbsp;•&nbsp; ') + (x.note ? '<br><span class="muted">📝 '+esc(x.note)+'</span>' : '');
+}
+function rpFillAll(v){ if(!v) return; document.querySelectorAll('#rpAsTbl .rp-as-d').forEach(e=>{ e.value = v; }); }
+function rpRcvPreview(){
+  const t = document.getElementById('rpT'), box = document.getElementById('rpPrev'); if(!t || !box) return;
+  const l = rpParse(t.value);
+  box.innerHTML = l.slice(0,60).map(n=>{
+    const x = REP.open[n], d = REP.done[n];
+    if(x) return `<div style="padding:6px 8px;margin-bottom:5px;border-radius:10px;background:var(--surface);border:1px solid var(--border);font-size:13px;"><b>${esc(n)}</b> — ${x.st==='w' ? esc(rpDrv(x.dr).name) : '<span style="color:#b42318;">⚠️ غير مسند لسائق</span>'}<br>${rpDetail(x)}</div>`;
+    return `<div style="padding:6px 8px;margin-bottom:5px;border-radius:10px;background:rgba(217,45,32,.1);font-size:13px;"><b>${esc(n)}</b> — ${d ? 'مستلم سابقًا' : 'غير موجود'}</div>`;
+  }).join('') + (l.length>60 ? `<p class="muted" style="font-size:12.5px;">… و${l.length-60} رقمًا آخر</p>` : '');
+}
+function rpAdd(n){ const t = document.getElementById('rpT'); if(t) t.value += (t.value ? ', ' : '') + n; rpRcvPreview(); }
+function rpAddAll(did){ const t = document.getElementById('rpT'); if(t) t.value = Object.values(REP.open).filter(x=>x.st==='w' && x.dr===did).sort(rpSort).map(x=>x.n).join(', '); rpRcvPreview(); }
 const rpShort = a => a.length>40 ? a.slice(0,40).join('، ')+' … (+'+(a.length-40)+')' : a.join('، ');
 async function rpDoEnter(){
   if(!need('rep_enter')) return;
@@ -5598,12 +5622,20 @@ async function rpDoEnter(){
 }
 async function rpDoAssign(){
   if(!need('rep_assign')) return;
-  if(!REP.sel.size){ REP.msg = 'حدد تقارير أولًا'; return rpDraw(); }
-  const did = REP.drv; if(!did){ REP.msg = 'اختر سائقًا'; return rpDraw(); }
-  const patch = {}; let n = 0;
-  REP.sel.forEach(k=>{ const x = REP.open[k]; if(x && x.st==='i'){ patch[k] = Object.assign({}, x, {st:'w', dr:did, dAs:Date.now()}); n++; } });
-  if(n){ await sMerge('repopen:'+REP.co, patch); logAudit('rep_assign', `إسناد ${n} تقرير إلى ${rpDrv(did).name} — ${rpName()}`, [rpShort(Object.keys(patch))]); }
-  REP.msg = `تم إسناد ${n} تقرير إلى ${rpDrv(did).name}`; REP.sel.clear();
+  const patch = {}, lines = [], per = {}; let n = 0;
+  document.querySelectorAll('#rpAsTbl tbody tr').forEach(tr=>{
+    const k = tr.getAttribute('data-n'), did = tr.querySelector('.rp-as-d').value, x = REP.open[k];
+    if(!did || !x || x.st!=='i') return;
+    const inv = Math.max(0, Math.round(Number(arDigits(tr.querySelector('.rp-as-c').value))||0));
+    const area = tr.querySelector('.rp-as-a').value.trim(), note = tr.querySelector('.rp-as-n').value.trim();
+    patch[k] = Object.assign({}, x, {st:'w', dr:did, dAs:Date.now(), inv, area, note, asBy: ME.name||ME.username});
+    per[did] = (per[did]||0)+1; n++;
+    lines.push(k+' ← '+rpDrv(did).name+(inv?' — '+inv+' فاتورة':'')+(area?' — '+area:'')+(note?' — '+note:''));
+  });
+  if(!n){ REP.msg = 'اختر سائقًا لتقرير واحد على الأقل'; return rpDraw(); }
+  await sMerge('repopen:'+REP.co, patch);
+  logAudit('rep_assign', `إسناد ${n} تقرير — ${rpName()}`, lines.slice(0,40));
+  REP.msg = `تم إسناد ${n} تقرير: ` + Object.keys(per).map(d=>rpDrv(d).name+' ('+per[d]+')').join('، ');
   await rpLoad(); rpDraw();
 }
 async function rpDoRcv(){
@@ -5621,7 +5653,7 @@ async function rpDoRcv(){
     await sMerge('repdone:'+REP.co+':'+ym, doneP); await sMerge('repopen:'+REP.co, openP);
     logAudit('rep_recv', `استلام ${okList.length} تقرير — ${rpName()}`, [rpShort(okList)]);
   }
-  REP.msg = `تم استلام ${okList.length} تقرير.` + (nf.length ? `\nغير موجود: ${nf.join(', ')}` : '') + (un.length ? `\nغير مسند لسائق (فعّل الخيار للسماح): ${un.join(', ')}` : '');
+  REP.msg = `تم استلام ${okList.length} تقرير.` + okList.slice(0,20).map(n=>{ const x = doneP[n]; return '\n✅ '+n+(+x.inv>0?' — '+x.inv+' فاتورة':'')+(x.area?' — '+x.area:'')+(x.note?' — '+x.note:''); }).join('') + (nf.length ? `\nغير موجود: ${nf.join(', ')}` : '') + (un.length ? `\nغير مسند لسائق (فعّل الخيار للسماح): ${un.join(', ')}` : '');
   await rpLoad(); rpDraw();
 }
 async function rpAddDr(name){
