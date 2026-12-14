@@ -559,7 +559,7 @@ const PERM_GROUPS = [
   {title:'📋 الحضور والأسابيع', items:[['attendance_view','عرض الحضور اليومي'],['attendance_edit','تسجيل وتعديل الحضور'],['week_view','عرض كشف الأسبوع'],['week_create','إنشاء أسبوع جديد'],['week_unlock','فتح أسبوع مُثبَّت للتعديل'],['att_lock','قفل الحضور (يقفل فقط — فتح القفل للمدير وحده)'],['att_transfer','نقل عامل مؤقتًا إلى قسم آخر ليوم واحد'],['att_mark_all','زر «تسجيل الكل حاضر»'],['att_voice','تسجيل الحضور بالصوت'],['rot_use','استعمال اقتراح التدوير العادل'],['rot_manage','إدارة قوائم التدوير (إضافة/حذف عمال المجموعة)']]},
   {title:'🚚 قسم السواق (منفصل عن العمال)', items:[['drv_view','عرض قسم السواق وقائمتهم'],['drv_edit','إضافة السواق وتعديلهم وأرشفتهم وحذفهم'],['drv_att','تسجيل حضور السواق'],['drv_lock','إقفال شهر الحضور (الفتح للمدير وحده)'],['drv_send','نسخ/إرسال حضور السواق للواتساب'],['drv_pay','رؤية رواتب السواق'],['drv_pay_edit','السلف والخصومات والمكافآت وحالة الدفع للسواق']]},
   {title:'🚗 مصاريف السيارات (قسم مستقل)', items:[['exp_view','عرض قسم مصاريف السيارات'],['exp_add','إضافة مصروف (وتعديل/حذف ما أضافه قبل تسديده)'],['exp_edit','تعديل/حذف أي مصروف غير مدفوع'],['exp_pay','تسديد المصاريف (اعتبارها مدفوعة) وتعديل المدفوع'],['exp_fine','خصم غرامات المرور من راتب السائق'],['exp_manage','إدارة السيارات والأنواع والقوالب وجدول الصيانة'],['exp_report','الكشوفات والمقارنات']]},
-  {title:'📑 تقارير السواق', items:[['rep_view','عرض لوحة المتابعة'],['rep_enter','إدخال أرقام التقارير (المحاسب)'],['rep_assign','الإسناد للسائق (أمين المخزن)'],['rep_receive','تأكيد استلام التقارير (المحاسب)'],['rep_drivers','إدارة سواق التقارير'],['rep_settings','إعدادات مدد التأخير'],['rep_co0','الوصول لشركة سما الديوانية'],['rep_co1','الوصول لشركة المبروك']]},
+  {title:'📑 تقارير السواق', items:[['rep_view','عرض لوحة المتابعة'],['rep_enter','إدخال أرقام التقارير (المحاسب)'],['rep_assign','الإسناد للسائق (أمين المخزن)'],['rep_receive','تأكيد استلام التقارير (المحاسب)'],['rep_drivers','إدارة سواق التقارير'],['rep_settings','إعدادات مدد التأخير'],['rep_manage','تعديل وحذف وتحويل التقارير'],['rep_co0','الوصول لشركة سما الديوانية'],['rep_co1','الوصول لشركة المبروك']]},
   {title:'🏢 صرفيات الشركة', items:[['co_view','عرض صرفيات الشركة'],['co_edit','إضافة وتعديل وحذف الصرفيات']]},
   {title:'💰 الرواتب', items:[['payroll_view','رؤية الرواتب والمبالغ (صفحة الرواتب + أي مبلغ في البرنامج)'],['payroll_edit','تعديل السلف وحالة الدفع'],['week_lock','تثبيت الأسبوع']]},
   {title:'⚙️ أخرى', items:[['reports_view','التقارير'],['search_view','البحث عن عامل'],['audit_view','سجل العمليات (من فعل ماذا ومتى)'],['export','التصدير والطباعة (Excel / PDF)'],['settings_view','الإعدادات (جدول الرواتب، أنواع الحضور، اسم الشركة)'],['backup','النسخ الاحتياطي والاستعادة']]}
@@ -2284,6 +2284,9 @@ AUDIT_TYPES.co_del = {ic:'🗑️', label:'حذف صرفية شركة', grp:'ص�
 AUDIT_TYPES.rep_in = {ic:'📥', label:'إدخال تقارير سواق', grp:'تقارير السواق'};
 AUDIT_TYPES.rep_assign = {ic:'🚚', label:'إسناد تقارير لسائق', grp:'تقارير السواق'};
 AUDIT_TYPES.rep_recv = {ic:'✅', label:'استلام تقارير سواق', grp:'تقارير السواق'};
+AUDIT_TYPES.rep_edit = {ic:'✏️', label:'تعديل تقرير سواق', grp:'تقارير السواق'};
+AUDIT_TYPES.rep_del = {ic:'🗑️', label:'حذف تقرير سواق', grp:'تقارير السواق'};
+AUDIT_TYPES.rep_move = {ic:'🔀', label:'تحويل تقرير بين الشركات', grp:'تقارير السواق'};
 AUDIT_TYPES.rep_cfg = {ic:'⚙️', label:'إعدادات تقارير السواق', grp:'تقارير السواق'};
 AUDIT_TYPES.exp_maint = {ic:'🔧', label:'صيانة دورية', grp:'مصاريف السيارات'};
 AUDIT_TYPES.exp_fine = {ic:'🚔', label:'غرامة مرور (خصم من الراتب)', grp:'مصاريف السيارات'};
@@ -5694,8 +5697,115 @@ async function rpFind(){
         <div style="padding:4px 0;">📥 <b>أُدخل:</b> ${rpFmt(r.dIn)}${r.by?' — '+esc(r.by):''}</div>
         <div style="padding:4px 0;">🚚 <b>أُسند:</b> ${r.dAs ? rpFmt(r.dAs)+(r.asBy?' — '+esc(r.asBy):'')+gap(r.dIn,r.dAs) : '<span class="muted">لم يُسند بعد'+(rpLateS(r)?' ('+rpAge(r.dIn)+' ي عند المخزن)':'')+'</span>'}</div>
         <div style="padding:4px 0;">✅ <b>استُلم:</b> ${r.dRc ? rpFmt(r.dRc)+(r.rcBy?' — '+esc(r.rcBy):'')+gap(r.dAs||r.dIn,r.dRc) : '<span class="muted">لم يُستلم بعد'+(r.st==='w'?' ('+rpAge(r.dAs)+' ي عند السائق)':'')+'</span>'}</div>
-      </div></div>`;
+      </div>
+      ${(r.log && r.log.length) ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12.5px;"><b>📝 سجل التعديلات</b>${r.log.slice().reverse().map(x=>`<div class="muted" style="padding:2px 0;">${rpFmt(x.t)} — ${esc(x.by||'')}: ${esc(x.c)}</div>`).join('')}</div>` : ''}
+      ${can('rep_manage') ? `<div class="grid2" style="margin-top:10px;"><button class="btn btn-outline" onclick="rpEditOpen('${n}')">✏️ تعديل</button><button class="btn btn-outline" onclick="rpMoveOpen('${n}')">🔀 تحويل لشركة أخرى</button></div><button class="btn btn-outline" style="margin-top:8px;color:#b42318;" onclick="rpDel('${n}')">🗑️ حذف التقرير</button>` : ''}
+      </div>`;
   }).join('');
+}
+
+/* ---- تعديل / حذف / تحويل تقرير ---- */
+async function rpLocate(n, co){
+  co = (co===undefined) ? REP.co : co;
+  const open = (co===REP.co) ? REP.open : rpClean(await sGet('repopen:'+co, {}));
+  if(open[n]) return {r:open[n], key:'repopen:'+co};
+  let ym = ymNow();
+  for(let i=0;i<24;i++){
+    const d = rpClean(await sGet('repdone:'+co+':'+ym, {}));
+    if(d[n]) return {r:d[n], key:'repdone:'+co+':'+ym};
+    ym = ymAdd(ym,-1);
+  }
+  return null;
+}
+async function rpAfterChange(msg, oldN, newN){
+  REP.msg = msg;
+  if(newN && String(REP.fq||'').trim()===oldN) REP.fq = newN;
+  await rpLoad(); rpDraw();
+  if(REP.tab==='find') rpFind();
+}
+async function rpEditOpen(n){
+  if(!need('rep_manage')) return;
+  const L = await rpLocate(n); if(!L){ alert('التقرير غير موجود'); return; }
+  const r = L.r, ds = (REP.cfg.dr||[]).filter(d=>d.co===REP.co).map(d=>({id:d.id, name:d.name}));
+  if(r.dr && !ds.some(d=>d.id===r.dr)) ds.unshift({id:r.dr, name:rpDrv(r.dr).name});
+  showModal(`<h3>✏️ تعديل تقرير ${esc(n)}</h3>
+    <div class="field"><label>رقم التقرير</label><input id="reN" inputmode="numeric" value="${esc(n)}"></div>
+    ${r.st!=='i' ? `<div class="field"><label>السائق</label><select id="reD">${ds.map(d=>`<option value="${d.id}" ${d.id===r.dr?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>` : ''}
+    <div class="grid2"><div class="field"><label>عدد الفواتير</label><input id="reI" type="number" inputmode="numeric" min="0" value="${+r.inv>0?r.inv:''}"></div>
+      <div class="field"><label>المنطقة</label><input id="reA" value="${esc(r.area||'')}"></div></div>
+    <div class="field"><label>ملاحظات</label><input id="reNote" value="${esc(r.note||'')}"></div>
+    <footer class="formActions"><button class="btn btn-primary" onclick="rpEditSave('${n}')">💾 حفظ</button><button class="btn btn-outline" onclick="closeModal()">إلغاء</button></footer>`);
+}
+async function rpEditSave(n){
+  if(!need('rep_manage')) return;
+  const L = await rpLocate(n); if(!L){ alert('التقرير غير موجود'); return; }
+  const r = L.r, g = id => document.getElementById(id);
+  const nn = rpParse(g('reN').value)[0]; if(!nn){ alert('رقم التقرير غير صحيح'); return; }
+  if(nn!==n && (REP.open[nn] || REP.done[nn] || await rpLocate(nn))){ alert('الرقم '+nn+' موجود مسبقًا'); return; }
+  const inv = Math.max(0, Math.round(Number(arDigits(g('reI').value))||0)), area = g('reA').value.trim(), note = g('reNote').value.trim();
+  const dr = (r.st!=='i' && g('reD')) ? g('reD').value : r.dr;
+  const ch = [];
+  if(nn!==n) ch.push('الرقم '+n+' ← '+nn);
+  if(r.st!=='i' && dr!==r.dr) ch.push('السائق: '+rpDrv(r.dr).name+' ← '+rpDrv(dr).name);
+  if((+r.inv||0)!==inv) ch.push('الفواتير: '+(+r.inv||0)+' ← '+inv);
+  if((r.area||'')!==area) ch.push('المنطقة: '+(r.area||'—')+' ← '+(area||'—'));
+  if((r.note||'')!==note) ch.push('الملاحظات: '+(r.note||'—')+' ← '+(note||'—'));
+  if(!ch.length){ closeModal(); return; }
+  const nr = Object.assign({}, r, {n:nn, inv, area, note, dr});
+  nr.log = (r.log||[]).concat([{t:Date.now(), by: ME.name||ME.username, c: ch.join(' | ')}]).slice(-20);
+  const patch = {}; if(nn!==n) patch[n] = null; patch[nn] = nr;
+  await sMerge(L.key, patch);
+  logAudit('rep_edit', `تعديل تقرير ${n} — ${rpName()}`, ch);
+  closeModal(); await rpAfterChange('تم تعديل التقرير '+n, n, nn);
+}
+async function rpDel(n){
+  if(!need('rep_manage')) return;
+  const L = await rpLocate(n); if(!L){ alert('التقرير غير موجود'); return; }
+  const r = L.r;
+  if(!confirm('حذف التقرير '+n+' نهائيًا من '+rpName()+'؟'+(r.st==='r'?'\nهذا التقرير مستلم.':(r.st==='w'?'\nهذا التقرير عند السائق '+rpDrv(r.dr).name+'.':'')))) return;
+  await sMerge(L.key, {[n]:null});
+  logAudit('rep_del', `حذف تقرير ${n} — ${rpName()}`, [
+    'الحالة: '+(r.st==='r'?'مستلم':(r.st==='w'?'عند السائق':'عند المخزن')),
+    'السائق: '+(r.dr?rpDrv(r.dr).name:'—'), 'الفواتير: '+(+r.inv||0), 'المنطقة: '+(r.area||'—'), 'الملاحظات: '+(r.note||'—'),
+    'أُدخل: '+rpFmt(r.dIn)+(r.by?' — '+r.by:'')]);
+  await rpAfterChange('تم حذف التقرير '+n);
+}
+async function rpMoveOpen(n){
+  if(!need('rep_manage')) return;
+  const others = rpCos().filter(i=>i!==REP.co);
+  if(!others.length){ alert('ليس لديك صلاحية على شركة أخرى للتحويل إليها.'); return; }
+  const L = await rpLocate(n); if(!L){ alert('التقرير غير موجود'); return; }
+  window.__mvSt = L.r.st;
+  showModal(`<h3>🔀 تحويل تقرير ${esc(n)}</h3>
+    <p class="muted" style="font-size:13px;margin-bottom:8px;">من «${esc(rpName())}» إلى:</p>
+    <div class="field"><label>الشركة</label><select id="mvC" onchange="rpMoveDrv()">${others.map(i=>`<option value="${i}">${esc(REP.cfg.cos[i]||'')}</option>`).join('')}</select></div>
+    <div class="field" id="mvDbox"><label>السائق في الشركة الجديدة</label><select id="mvD"></select></div>
+    <p class="muted" style="font-size:12.5px;">السواق منفصلون لكل شركة. إن اخترت «بدون سائق» يرجع التقرير غير المستلم إلى أمين المخزن.</p>
+    <footer class="formActions"><button class="btn btn-primary" onclick="rpMoveSave('${n}')">🔀 تحويل</button><button class="btn btn-outline" onclick="closeModal()">إلغاء</button></footer>`);
+  rpMoveDrv();
+}
+function rpMoveDrv(){
+  const tc = +document.getElementById('mvC').value, box = document.getElementById('mvDbox'), sel = document.getElementById('mvD');
+  box.style.display = window.__mvSt==='i' ? 'none' : '';
+  sel.innerHTML = '<option value="">— بدون سائق —</option>' + (REP.cfg.dr||[]).filter(d=>d.co===tc).map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');
+}
+async function rpMoveSave(n){
+  if(!need('rep_manage')) return;
+  const tc = +document.getElementById('mvC').value;
+  if(!can('rep_co'+tc)){ alert('ليس لديك صلاحية على الشركة الأخرى'); return; }
+  const L = await rpLocate(n); if(!L){ alert('التقرير غير موجود'); return; }
+  if(await rpLocate(n, tc)){ alert('الرقم '+n+' موجود مسبقًا في «'+REP.cfg.cos[tc]+'»'); return; }
+  const r = L.r, dr = (r.st!=='i') ? (document.getElementById('mvD').value||'') : '';
+  const nr = Object.assign({}, r);
+  if(r.st==='i') nr.dr = null;
+  else if(dr) nr.dr = dr;
+  else { nr.dr = null; if(r.st==='w'){ nr.st = 'i'; nr.dAs = 0; } }
+  nr.log = (r.log||[]).concat([{t:Date.now(), by: ME.name||ME.username, c:'تحويل من «'+rpName()+'» إلى «'+REP.cfg.cos[tc]+'»'+(nr.dr?' — السائق: '+rpDrv(nr.dr).name:'')}]).slice(-20);
+  const tkey = (nr.st==='r') ? L.key.replace('repdone:'+REP.co+':', 'repdone:'+tc+':') : 'repopen:'+tc;
+  await sMerge(tkey, {[n]:nr});
+  await sMerge(L.key, {[n]:null});
+  logAudit('rep_move', `تحويل تقرير ${n} من ${rpName()} إلى ${REP.cfg.cos[tc]}`, ['الحالة بعد التحويل: '+(nr.st==='r'?'مستلم':(nr.st==='w'?'عند السائق':'عند المخزن')), 'السائق: '+(nr.dr?rpDrv(nr.dr).name:'—')]);
+  closeModal(); await rpAfterChange('تم تحويل التقرير '+n+' إلى «'+REP.cfg.cos[tc]+'»');
 }
 async function rpDoEnter(){
   if(!need('rep_enter')) return;
