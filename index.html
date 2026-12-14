@@ -5461,7 +5461,7 @@ function expCarCard(c, all, ym, canOdo){
 
 
 /* ===================== متابعة تقارير السواق (محاسب ← أمين مخزن ← سائق ← محاسب) ===================== */
-const RP_TABS = [['dash','لوحة المتابعة','rep_view'],['enter','إدخال الأرقام','rep_enter'],['assign','الإسناد للسائق','rep_assign'],['receive','الاستلام','rep_receive'],['drivers','السواق','rep_drivers'],['settings','الإعدادات','rep_settings']];
+const RP_TABS = [['dash','لوحة المتابعة','rep_view'],['daily','تقرير الإسناد','rep_view'],['find','بحث برقم','rep_view'],['enter','إدخال الأرقام','rep_enter'],['assign','الإسناد للسائق','rep_assign'],['receive','الاستلام','rep_receive'],['drivers','السواق','rep_drivers'],['settings','الإعدادات','rep_settings']];
 let REP = {co:null, tab:'dash', sel:new Set(), msg:'', cfg:null, open:{}, done:{}};
 const RP_D = 864e5;
 function hasRepAccess(){ return can('rep_view') && (can('rep_co0') || can('rep_co1')); }
@@ -5489,10 +5489,13 @@ async function rpLoad(){
   REP.cfg = Object.assign(rpDefCfg(), (await sGet('repcfg:main', null)) || {});
   REP.cfg.dr = REP.cfg.dr || []; REP.cfg.set = REP.cfg.set || rpDefCfg().set;
   const co = REP.co, ym = ymNow(), pym = ymAdd(ym,-1);
-  const clean = o => { const r = {}; Object.keys(o||{}).forEach(k=>{ if(o[k] && o[k].n) r[k] = o[k]; }); return r; };
+  const clean = rpClean;
   REP.open = clean(await sGet('repopen:'+co, {}));
   REP.done = Object.assign({}, clean(await sGet('repdone:'+co+':'+pym, {})), clean(await sGet('repdone:'+co+':'+ym, {})));
 }
+function rpClean(o){ const r = {}; Object.keys(o||{}).forEach(k=>{ if(o[k] && o[k].n) r[k] = o[k]; }); return r; }
+function rpDateOf(ts){ return localDateStr(new Date(ts)); }
+function rpFmt(ts){ if(!ts) return '—'; const d = new Date(ts), iso = localDateStr(d); return weekdayName(iso)+' '+fmtDateSlash(iso)+' — '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }
 function rpSaveCfg(){ return sSet('repcfg:main', REP.cfg); }
 async function renderRep(app){
   if(!need('rep_view')) return;
@@ -5516,6 +5519,7 @@ function rpDraw(){
     ${REP.msg ? `<div class="banner warn" style="white-space:pre-line;margin-bottom:10px;">${esc(REP.msg)}</div>` : ''}
     ${RPV[REP.tab]()}`;
   if(REP.tab==='enter'){ rpBxAdd(10); const f = document.querySelector('.rp-bx'); if(f) f.focus(); }
+  if(REP.tab==='daily') rpRunDaily();
 }
 const RPV = {
   dash(){
@@ -5526,6 +5530,24 @@ const RPV = {
     return `<div class="rp-g"><div class="rp-k a"><b>${I.length}</b>صادر (عند المخزن)</div><div class="rp-k"><b>${W.length}</b>بحوزة السائق</div><div class="rp-k s"><b>${R.length}</b>استُلم هذا الشهر</div></div>
     <div class="card"><div class="cardHead"><h2>🔴 متأخر عند أمين المخزن (${ls.length})</h2></div><p class="muted" style="font-size:13px;">صادر بدون سائق أكثر من ${rpSet().store} يوم</p><div>${ls.map(x=>`<span class="rp-ch late">${esc(x.n)} · ${rpAge(x.dIn)}ي</span>`).join('') || '<p class="muted">لا يوجد</p>'}</div></div>
     <div class="card"><div class="cardHead"><h2>🔴 متأخر عند السائق (${ld.length})</h2></div>${Object.keys(by).map(d=>`<div style="margin:8px 0;"><b>${esc(rpDrv(d).name)}</b> <span class="muted" style="font-size:12.5px;">(المدة ${rpDays(by[d][0])} أيام)</span><br>${by[d].map(x=>`<span class="rp-ch late">${esc(x.n)} · ${rpAge(x.dAs)}ي</span>`).join('')}</div>`).join('') || '<p class="muted">لا يوجد</p>'}</div>`;
+  },
+  daily(){
+    if(!REP.q) REP.q = {from: rpDateOf(Date.now()-6*864e5), to: localDateStr(), drv:'', st:''};
+    const q = REP.q, ds = (REP.cfg.dr||[]).filter(d=>d.co===REP.co);
+    return `<div class="card"><div class="cardHead"><h2>📆 تقرير التقارير المُسندة</h2></div>
+      <p class="muted" style="font-size:13px;margin-bottom:8px;">التقارير التي وافق عليها أمين المخزن وأسندها للسواق، حسب تاريخ الإسناد، يوم بيوم.</p>
+      <div class="grid2"><div class="field"><label>من تاريخ</label><input type="date" value="${q.from}" onchange="REP.q.from=this.value"></div>
+        <div class="field"><label>إلى تاريخ</label><input type="date" value="${q.to}" onchange="REP.q.to=this.value"></div></div>
+      <div class="grid2"><div class="field"><label>السائق</label><select onchange="REP.q.drv=this.value"><option value="">الكل</option>${ds.map(d=>`<option value="${d.id}" ${q.drv===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>الحالة</label><select onchange="REP.q.st=this.value"><option value="">الكل</option><option value="w" ${q.st==='w'?'selected':''}>عند السائق</option><option value="r" ${q.st==='r'?'selected':''}>مستلم</option></select></div></div>
+      <button class="btn btn-primary" onclick="rpRunDaily()">عرض التقرير</button></div>
+    <div id="rpDailyOut"></div>`;
+  },
+  find(){
+    return `<div class="card"><div class="cardHead"><h2>🔎 بحث برقم تقرير</h2></div>
+      <p class="muted" style="font-size:13px;margin-bottom:8px;">اكتب رقم تقرير أو عدة أرقام (أو مدى 1005-1010) لتظهر تواريخه والسائق وكل التفاصيل.</p>
+      <div class="grid2"><input id="rpQ" inputmode="numeric" placeholder="رقم التقرير" value="${esc(REP.fq||'')}" onkeydown="if(event.key==='Enter')rpFind()"><button class="btn btn-primary" onclick="rpFind()">بحث</button></div></div>
+    <div id="rpFindOut"></div>`;
   },
   enter(){
     return `<div class="card"><div class="cardHead"><h2>إدخال أرقام التقارير — ${esc(rpName())}</h2></div>
@@ -5609,6 +5631,72 @@ function rpRcvPreview(){
 function rpAdd(n){ const t = document.getElementById('rpT'); if(t) t.value += (t.value ? ', ' : '') + n; rpRcvPreview(); }
 function rpAddAll(did){ const t = document.getElementById('rpT'); if(t) t.value = Object.values(REP.open).filter(x=>x.st==='w' && x.dr===did).sort(rpSort).map(x=>x.n).join(', '); rpRcvPreview(); }
 const rpShort = a => a.length>40 ? a.slice(0,40).join('، ')+' … (+'+(a.length-40)+')' : a.join('، ');
+
+/* ---- تقرير الإسناد اليومي (يوم بيوم) ---- */
+async function rpRunDaily(){
+  const out = document.getElementById('rpDailyOut'); if(!out) return;
+  const q = REP.q, from = q.from, to = q.to;
+  if(!from || !to || from>to){ out.innerHTML = '<div class="banner warn">اختر تاريخ بداية ونهاية صحيحين</div>'; return; }
+  out.innerHTML = '<div class="card"><p class="muted">جارٍ تجهيز التقرير…</p></div>';
+  const co = REP.co, list = Object.values(REP.open).slice();
+  let ym = from.slice(0,7), g = 0; const nowYm = ymNow();
+  while(ym<=nowYm && g++<36){ list.push(...Object.values(rpClean(await sGet('repdone:'+co+':'+ym, {})))); ym = ymAdd(ym,1); }
+  let rows = list.filter(r=>r.dAs && rpDateOf(r.dAs)>=from && rpDateOf(r.dAs)<=to);
+  if(q.drv) rows = rows.filter(r=>r.dr===q.drv);
+  if(q.st) rows = rows.filter(r=>r.st===q.st);
+  if(!rows.length){ out.innerHTML = '<div class="card"><p class="muted">لا توجد تقارير مُسندة في هذه الفترة.</p></div>'; return; }
+  const days = {}; rows.forEach(r=>{ (days[rpDateOf(r.dAs)] = days[rpDateOf(r.dAs)]||[]).push(r); });
+  const sumInv = a => a.reduce((t,r)=>t+(+r.inv||0),0);
+  const byD = {}; rows.forEach(r=>{ (byD[r.dr] = byD[r.dr]||[]).push(r); });
+  const pend = rows.filter(r=>r.st==='w'), late = pend.filter(rpLateD);
+  const stat = r => r.st==='r' ? '✅ استُلم '+fmtDateSlash(rpDateOf(r.dRc)) : (rpLateD(r) ? '🔴 عند السائق '+rpAge(r.dAs)+' ي' : '⏳ عند السائق '+rpAge(r.dAs)+' ي');
+  const name = 'تقارير_السواق_'+from+'_'+to+'.pdf';
+  out.innerHTML = `<div class="grid2 pdfHide" style="margin-bottom:10px;"><button class="btn btn-outline" onclick="exportPDF('rpRepArea','${name}')">📄 تصدير PDF</button><button class="btn btn-accent" onclick="exportPDF('rpRepArea','${name}',true)">📤 إرسال PDF</button></div>
+  <div id="rpRepArea">
+    ${reportHeaderHtml('تقرير التقارير المُسندة — '+esc(rpName()), 'من '+fmtDateSlash(from)+' إلى '+fmtDateSlash(to))}
+    <div class="rp-g"><div class="rp-k"><b>${rows.length}</b>تقرير مُسند</div><div class="rp-k"><b>${sumInv(rows)}</b>فاتورة</div><div class="rp-k s"><b>${rows.length-pend.length}</b>مستلم</div><div class="rp-k ${late.length?'r':''}"><b>${pend.length}</b>عند السواق${late.length?' ('+late.length+' متأخر)':''}</div></div>
+    <div class="card" style="padding:10px;"><div class="cardHead"><h2>حسب السائق</h2></div><table class="previewTable" style="width:100%;"><thead><tr><th>السائق</th><th>التقارير</th><th>الفواتير</th><th>لم تُستلم</th></tr></thead><tbody>
+      ${Object.keys(byD).map(d=>`<tr><td>${esc(rpDrv(d).name)}</td><td>${byD[d].length}</td><td>${sumInv(byD[d])}</td><td>${byD[d].filter(r=>r.st==='w').length}</td></tr>`).join('')}</tbody></table></div>
+    ${Object.keys(days).sort().reverse().map(d=>{ const L = days[d].sort(rpSort);
+      return `<div class="card" style="padding:10px;page-break-inside:avoid;"><div class="cardHead"><h2>📅 ${esc(coDayLabel(d))}</h2></div>
+        <div style="overflow-x:auto;"><table class="previewTable" style="width:100%;min-width:540px;"><thead><tr><th>التقرير</th><th>السائق</th><th>الفواتير</th><th>المنطقة</th><th>ملاحظات</th><th>الحالة</th></tr></thead><tbody>
+        ${L.map(r=>`<tr><td><b>${esc(r.n)}</b></td><td>${esc(rpDrv(r.dr).name)}</td><td>${+r.inv>0?r.inv:'—'}</td><td>${esc(r.area||'—')}</td><td>${esc(r.note||'—')}</td><td>${stat(r)}</td></tr>`).join('')}
+        </tbody><tfoot><tr><td colspan="2">${L.length} تقرير</td><td>${sumInv(L)}</td><td colspan="3"></td></tr></tfoot></table></div></div>`; }).join('')}
+  </div>`;
+}
+/* ---- بحث برقم تقرير ---- */
+async function rpFind(){
+  const inp = document.getElementById('rpQ'), out = document.getElementById('rpFindOut'); if(!inp || !out) return;
+  REP.fq = inp.value;
+  const nums = rpParse(inp.value).slice(0,30);
+  if(!nums.length){ out.innerHTML = '<div class="card"><p class="muted">اكتب رقم تقرير</p></div>'; return; }
+  out.innerHTML = '<div class="card"><p class="muted">جارٍ البحث…</p></div>';
+  const found = {}; nums.forEach(n=>{ if(REP.open[n]) found[n] = REP.open[n]; else if(REP.done[n]) found[n] = REP.done[n]; });
+  let ym = ymAdd(ymNow(),-2), g = 0;
+  while(nums.some(n=>!found[n]) && g++<24){
+    const d = rpClean(await sGet('repdone:'+REP.co+':'+ym, {}));
+    nums.forEach(n=>{ if(!found[n] && d[n]) found[n] = d[n]; });
+    ym = ymAdd(ym,-1);
+  }
+  const gap = (a,b)=> (a && b) ? ' <span class="muted" style="font-size:12px;">(بعد '+Math.max(0,Math.round((b-a)/864e5))+' يوم)</span>' : '';
+  out.innerHTML = nums.map(n=>{
+    const r = found[n];
+    if(!r) return `<div class="card"><div class="cardHead"><h2>📄 ${esc(n)}</h2></div><p class="muted">غير موجود في ${esc(rpName())}.</p></div>`;
+    const badge = r.st==='r' ? '<span style="color:#067647;font-weight:800;">✅ مستلم</span>' : (r.st==='w' ? (rpLateD(r)?'<span style="color:#b42318;font-weight:800;">🔴 عند السائق (متأخر)</span>':'<span style="font-weight:800;">⏳ عند السائق</span>') : (rpLateS(r)?'<span style="color:#b42318;font-weight:800;">🔴 عند المخزن (متأخر)</span>':'<span style="font-weight:800;">📦 عند المخزن</span>'));
+    const row = (l,v)=>`<div class="workerRow" style="padding:5px 2px;gap:10px;"><span class="muted">${l}</span><b style="text-align:left;">${v}</b></div>`;
+    return `<div class="card"><div class="cardHead"><h2>📄 تقرير ${esc(n)}</h2>${badge}</div>
+      ${row('الشركة', esc(rpName()))}
+      ${row('السائق', r.dr ? esc(rpDrv(r.dr).name) : '—')}
+      ${row('عدد الفواتير', +r.inv>0 ? r.inv : '—')}
+      ${row('المنطقة', esc(r.area||'—'))}
+      ${row('الملاحظات', esc(r.note||'—'))}
+      <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+        <div style="padding:4px 0;">📥 <b>أُدخل:</b> ${rpFmt(r.dIn)}${r.by?' — '+esc(r.by):''}</div>
+        <div style="padding:4px 0;">🚚 <b>أُسند:</b> ${r.dAs ? rpFmt(r.dAs)+(r.asBy?' — '+esc(r.asBy):'')+gap(r.dIn,r.dAs) : '<span class="muted">لم يُسند بعد'+(rpLateS(r)?' ('+rpAge(r.dIn)+' ي عند المخزن)':'')+'</span>'}</div>
+        <div style="padding:4px 0;">✅ <b>استُلم:</b> ${r.dRc ? rpFmt(r.dRc)+(r.rcBy?' — '+esc(r.rcBy):'')+gap(r.dAs||r.dIn,r.dRc) : '<span class="muted">لم يُستلم بعد'+(r.st==='w'?' ('+rpAge(r.dAs)+' ي عند السائق)':'')+'</span>'}</div>
+      </div></div>`;
+  }).join('');
+}
 async function rpDoEnter(){
   if(!need('rep_enter')) return;
   const l = [...new Set([...document.querySelectorAll('.rp-bx')].flatMap(e=>rpParse(e.value)))];
